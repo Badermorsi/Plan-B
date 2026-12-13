@@ -142,13 +142,15 @@
             <table aria-label="Invoice items">
               <thead>
                 <tr>
-                  <th>SKU / Barcode / Item Name</th>
-                  <th>Item Name</th>
-                  <th>Retail</th>
-                  <th>VAT %</th>
-                  <th>Price with VAT</th>
-                  <th>Add</th>
-                </tr>
+<tr>
+  <th>SKU / Barcode / Item Name</th>
+  <th>Item Name</th>
+  <th>Quantity</th>
+  <th>Retail Total</th>
+  <th>VAT %</th>
+  <th>Price with VAT Total</th>
+  <th>Add</th>
+</tr>
               </thead>
               <tbody id="invoiceRows"></tbody>
             </table>
@@ -283,10 +285,13 @@
     });
     $("backToInvoices").addEventListener("click", () => showTab("invoices"));
 
-    function createBlankLine() {
-      return { item: null, query: "" };
-    }
-
+function createBlankLine() {
+  return {
+    item: null,
+    query: "",
+    quantity: 1
+  };
+}
     function renderInvoiceRows() {
       const tbody = $("invoiceRows");
       tbody.innerHTML = "";
@@ -315,7 +320,6 @@
       tbody.querySelectorAll(".search-input").forEach(input => {
         input.addEventListener("input", onSearchInput);
         input.addEventListener("keydown", onSearchKeydown);
-        input.addEventListener("focus", onSearchInput);
       });
       tbody.querySelectorAll("[data-add]").forEach(button => {
         button.addEventListener("click", () => addNextLine(Number(button.dataset.add)));
@@ -337,6 +341,20 @@
       if (nextInput) nextInput.focus();
     }
 
+function findExactBarcode(query) {
+  const scanned = String(query).trim();
+
+  return items.filter(item => {
+    const codes = [item.barcode, item.barcode2]
+      .flatMap(value => value.split(","))
+      .map(code => code.trim())
+      .filter(Boolean);
+
+    return codes.includes(scanned);
+  });
+}
+
+    
     function searchItems(query) {
       const q = query.trim().toLowerCase();
       if (!q) return [];
