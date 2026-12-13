@@ -357,6 +357,7 @@ function closeAllSuggestions() {
   activeDropdownIndex = null;
 }
 
+
 function positionSuggestions(index) {
   const input = document.querySelector(`.search-input[data-index="${index}"]`);
   const dropdown = $("suggestions-"+index);
@@ -371,17 +372,20 @@ function positionSuggestions(index) {
 
   if (availableBelow >= 140 || availableBelow >= availableAbove) {
     top = rect.bottom + 4;
-    maxHeight = Math.max(100,Math.min(300,availableBelow));
+    maxHeight = Math.max(100, Math.min(300, availableBelow));
   } else {
-    maxHeight = Math.max(100,Math.min(300,availableAbove));
-    top = Math.max(4,rect.top - maxHeight - 4);
+    maxHeight = Math.max(100, Math.min(300, availableAbove));
+    top = Math.max(4, rect.top - maxHeight - 4);
   }
 
-  dropdown.style.left = Math.max(4,rect.left)+"px";
-  dropdown.style.top = top+"px";
-  dropdown.style.width = rect.width+"px";
-  dropdown.style.maxHeight = maxHeight+"px";
+  dropdown.style.display = "block";
+  dropdown.style.left = Math.max(4, rect.left) + "px";
+  dropdown.style.top = top + "px";
+  dropdown.style.width = rect.width + "px";
+  dropdown.style.maxHeight = maxHeight + "px";
+  dropdown.style.overflowY = "auto";
 }
+
 
 function renderInvoiceRows() {
   closeAllSuggestions();
@@ -426,13 +430,12 @@ function renderInvoiceRows() {
     tbody.appendChild(tr);
   });
 
-  tbody.querySelectorAll(".search-input").forEach(input => {
-    input.addEventListener("input",onSearchInput);
-    input.addEventListener("keydown",onSearchKeydown);
-    input.addEventListener("focus",() => {
-      if (input.value.trim()) onSearchInput({currentTarget:input});
-    });
-  });
+
+tbody.querySelectorAll(".search-input").forEach(input => {
+  input.addEventListener("input", onSearchInput);
+  input.addEventListener("keydown", onSearchKeydown);
+});
+
 
   tbody.querySelectorAll(".quantity-input").forEach(input => {
     input.addEventListener("input",event => {
