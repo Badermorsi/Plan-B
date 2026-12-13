@@ -1,22 +1,14 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pharmacy Sales – Plan B</title>
-
 <style>
 :root {
-  --primary:#176b5b;
-  --primary-dark:#105044;
-  --bg:#f4f7f6;
-  --surface:#fff;
-  --text:#1d2926;
-  --muted:#687873;
-  --border:#dce5e1;
-  --danger:#b42318;
-  --shadow:0 8px 24px rgba(25,55,46,.07);
+  --primary:#176b5b;--primary-dark:#105044;--bg:#f4f7f6;
+  --surface:#fff;--text:#1d2926;--muted:#687873;
+  --border:#dce5e1;--danger:#b42318;--shadow:0 8px 24px rgba(25,55,46,.07);
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif}
@@ -29,13 +21,11 @@ h1{font-size:25px;margin:0}
 .tabs{display:flex;gap:8px;border-bottom:1px solid var(--border);margin-bottom:20px}
 .tab{border:0;background:transparent;padding:13px 18px;cursor:pointer;color:var(--muted);font-size:15px;font-weight:700;border-bottom:3px solid transparent;margin-bottom:-1px}
 .tab.active{color:var(--primary);border-bottom-color:var(--primary)}
-.panel{display:none}
-.panel.active{display:block}
+.panel{display:none}.panel.active{display:block}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:20px}
 .section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
 h2{margin:0;font-size:19px}
-.status{font-size:13px;color:var(--muted)}
-.status.error{color:var(--danger)}
+.status{font-size:13px;color:var(--muted)}.status.error{color:var(--danger)}
 .table-wrap{overflow-x:auto;overflow-y:visible}
 table{width:100%;border-collapse:collapse;min-width:850px}
 th{text-align:left;font-size:12px;color:#52635d;text-transform:uppercase;letter-spacing:.035em;background:#f7faf8;padding:12px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
@@ -44,12 +34,7 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 .search-wrap{position:relative}
 .search-input{width:100%;border:1px solid #cbd8d2;border-radius:8px;padding:11px 12px;font-size:14px;outline:none;background:white}
 .search-input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(23,107,91,.1)}
-.suggestions{
-  display:none;position:fixed;z-index:99999;max-height:300px;
-  overflow-y:auto;overscroll-behavior:contain;background:white;
-  border:1px solid var(--border);border-radius:9px;
-  box-shadow:0 10px 24px rgba(0,0,0,.2)
-}
+.suggestions{display:none;position:fixed;z-index:99999;max-height:300px;overflow-y:auto;overscroll-behavior:contain;background:white;border:1px solid var(--border);border-radius:9px;box-shadow:0 10px 24px rgba(0,0,0,.2)}
 .suggestion{display:block;width:100%;border:0;border-bottom:1px solid #eef2f0;background:white;text-align:left;padding:12px;cursor:pointer}
 .suggestion:hover,.suggestion:focus{background:#eff7f4;outline:none}
 .suggestion strong{display:block;font-size:13px;color:var(--text)}
@@ -57,8 +42,11 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 .data-cell{white-space:nowrap;font-size:14px}
 .item-name{min-width:260px;white-space:normal}
 .empty-value{color:#a0aaa6}
-.add-btn{width:34px;height:34px;border:0;border-radius:50%;background:var(--primary);color:white;font-size:23px;line-height:1;cursor:pointer;display:inline-grid;place-items:center}
+.add-btn,.remove-row-btn{width:34px;height:34px;border:0;border-radius:50%;color:white;font-size:22px;line-height:1;cursor:pointer;display:inline-grid;place-items:center}
+.add-btn{background:var(--primary)}
+.remove-row-btn{background:var(--danger)}
 .add-btn:disabled{background:#c6d0cc;cursor:not-allowed}
+.row-button-group{display:flex;gap:6px;align-items:center}
 .total-row{display:flex;justify-content:flex-end;align-items:center;gap:28px;padding:18px 8px 8px}
 .total-label{color:var(--muted);font-weight:700}
 .total-amount{font-size:24px;font-weight:700;color:var(--primary-dark);min-width:125px;text-align:right}
@@ -69,7 +57,7 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 .secondary-btn{color:var(--primary);background:#eaf3f0}
 .primary-btn:disabled{opacity:.55;cursor:not-allowed}
 .empty-state{text-align:center;padding:36px 16px;color:var(--muted)}
-.invoice-table{min-width:800px}
+.invoice-table{min-width:900px}
 .invoice-link{color:var(--primary);font-weight:700;text-decoration:underline;cursor:pointer;background:none;border:0;padding:0;font-size:inherit}
 .detail-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:18px}
 .detail-meta{color:var(--muted);font-size:13px;margin-top:6px;line-height:1.7}
@@ -77,39 +65,32 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 .notice{margin-top:14px;color:var(--muted);font-size:12px;line-height:1.5}
 .customer-section{margin-bottom:22px;padding:16px;background:#f7faf8;border:1px solid var(--border);border-radius:10px}
 .customer-section h3{font-size:15px;margin:0 0 14px}
-.customer-grid{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:14px}
+.customer-grid{display:grid;grid-template-columns:repeat(5,minmax(140px,1fr));gap:14px}
 .field label{display:block;font-size:12px;font-weight:700;color:#52635d;margin-bottom:6px}
 .field input{width:100%;padding:11px;border:1px solid #cbd8d2;border-radius:8px;font-size:14px;background:white}
 .field input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(23,107,91,.1)}
 .field input.invalid{border-color:var(--danger)}
-.row-actions{display:flex;gap:8px;align-items:center}
-.icon-btn{width:34px;height:34px;border:0;border-radius:8px;cursor:pointer;font-size:18px;display:inline-grid;place-items:center}
+.row-actions{display:flex;gap:7px;align-items:center}
+.icon-btn{width:34px;height:34px;border:0;border-radius:8px;cursor:pointer;font-size:17px;display:inline-grid;place-items:center}
 .edit-btn{background:#eaf3f0;color:var(--primary)}
 .delete-btn{background:#fff0ef;color:var(--danger)}
+.print-btn{background:#edf2ff;color:#294c9b}
 .icon-btn:hover{filter:brightness(.95)}
 .action-heading{white-space:nowrap}
-@media(max-width:900px){.customer-grid{grid-template-columns:repeat(2,minmax(150px,1fr))}}
+@media(max-width:1100px){.customer-grid{grid-template-columns:repeat(3,minmax(140px,1fr))}}
 @media(max-width:700px){
-  .app{padding:14px}
-  .card{padding:13px}
-  h1{font-size:20px}
-  .subtitle{margin-left:0}
-  .section-heading{align-items:flex-start;flex-direction:column}
-  .total-row{gap:12px}
-  .total-amount{font-size:21px}
+  .app{padding:14px}.card{padding:13px}h1{font-size:20px}
+  .subtitle{margin-left:0}.section-heading{align-items:flex-start;flex-direction:column}
+  .total-row{gap:12px}.total-amount{font-size:21px}
   .customer-grid{grid-template-columns:1fr}
   .detail-head{flex-direction:column}
 }
 </style>
 </head>
-
 <body>
 <div class="app">
 <header>
-  <div class="brand-line">
-    <div class="brand-mark">P</div>
-    <h1>Pharmacy Sales – Plan B</h1>
-  </div>
+  <div class="brand-line"><div class="brand-mark">P</div><h1>Pharmacy Sales – Plan B</h1></div>
   <p class="subtitle">Backup invoice system · APG Master item database</p>
 </header>
 
@@ -121,7 +102,6 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 <main>
 <section id="createPanel" class="panel active">
 <div class="card">
-
   <div class="section-heading">
     <h2 id="createHeading">Create Invoice</h2>
     <span id="databaseStatus" class="status">Loading APG Master…</span>
@@ -130,79 +110,42 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
   <div class="customer-section">
     <h3>Customer Details (All fields are mandatory)</h3>
     <div class="customer-grid">
-      <div class="field">
-        <label for="customerNumber">Customer Number *</label>
-        <input id="customerNumber" type="text" placeholder="Enter customer number" required>
-      </div>
-      <div class="field">
-        <label for="customerName">Customer Name *</label>
-        <input id="customerName" type="text" placeholder="Enter customer name" required>
-      </div>
-      <div class="field">
-        <label for="locationLink">Location Link *</label>
-        <input id="locationLink" type="url" placeholder="Paste Google Maps link" required>
-      </div>
-      <div class="field">
-        <label for="buildingNumber">Building No. *</label>
-        <input id="buildingNumber" type="text" placeholder="Enter building number" required>
-      </div>
+      <div class="field"><label for="customerNumber">Customer Number *</label><input id="customerNumber" type="text" placeholder="Enter customer number" required></div>
+      <div class="field"><label for="customerName">Customer Name *</label><input id="customerName" type="text" placeholder="Enter customer name" required></div>
+      <div class="field"><label for="areaName">Area Name *</label><input id="areaName" type="text" placeholder="Enter area name" required></div>
+      <div class="field"><label for="locationLink">Location Link *</label><input id="locationLink" type="url" placeholder="Paste Google Maps link" required></div>
+      <div class="field"><label for="buildingNumber">Building No. *</label><input id="buildingNumber" type="text" placeholder="Enter building number" required></div>
     </div>
   </div>
 
   <div class="table-wrap">
     <table aria-label="Invoice items">
-      <thead>
-        <tr>
-          <th>SKU / Barcode / Item Name</th>
-          <th>Item Name</th>
-          <th>Quantity</th>
-          <th>Retail Total</th>
-          <th>VAT %</th>
-          <th>Price with VAT Total</th>
-          <th>Add</th>
-        </tr>
-      </thead>
+      <thead><tr>
+        <th>SKU / Barcode / Item Name</th><th>Item Name</th><th>Quantity</th>
+        <th>Retail Total</th><th>VAT %</th><th>Price with VAT Total</th><th>Actions</th>
+      </tr></thead>
       <tbody id="invoiceRows"></tbody>
     </table>
   </div>
 
-  <div class="total-row">
-    <span class="total-label">Total amount:</span>
-    <span id="invoiceTotal" class="total-amount">0.00 AED</span>
-  </div>
-
+  <div class="total-row"><span class="total-label">Total amount:</span><span id="invoiceTotal" class="total-amount">0.00 AED</span></div>
   <div class="actions">
     <button id="cancelEditBtn" class="secondary-btn" style="display:none">Cancel Edit</button>
     <button id="createInvoiceBtn" class="primary-btn" disabled>Create Invoice</button>
   </div>
-
-  <p class="notice">
-    Search using SKU, item name, or barcode. A barcode scanner that types into
-    the search field and sends Enter is supported. Invoice records are saved
-    in this browser on this device.
-  </p>
+  <p class="notice">Search using SKU, item name, or barcode. A barcode scanner that types into the search field and sends Enter is supported. Invoice records are saved in this browser on this device.</p>
 </div>
 </section>
 
 <section id="invoicesPanel" class="panel">
 <div class="card">
-  <div class="section-heading">
-    <h2>Invoice List</h2>
-    <span id="invoiceListStatus" class="status"></span>
-  </div>
+  <div class="section-heading"><h2>Invoice List</h2><span id="invoiceListStatus" class="status"></span></div>
   <div class="table-wrap">
     <table class="invoice-table">
-      <thead>
-        <tr>
-          <th>Invoice No.</th>
-          <th>Date</th>
-          <th>Customer Name</th>
-          <th>Customer Number</th>
-          <th>Items</th>
-          <th>Total Amount</th>
-          <th class="action-heading">Actions</th>
-        </tr>
-      </thead>
+      <thead><tr>
+        <th>Invoice No.</th><th>Date</th><th>Customer Name</th><th>Customer Number</th>
+        <th>Items</th><th>Total Amount</th><th class="action-heading">Actions</th>
+      </tr></thead>
       <tbody id="invoiceListRows"></tbody>
     </table>
   </div>
@@ -213,31 +156,15 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 <section id="detailPanel" class="panel">
 <div class="card">
   <div class="detail-head">
-    <div>
-      <h2 id="detailTitle">Invoice details</h2>
-      <div id="detailMeta" class="detail-meta"></div>
-    </div>
+    <div><h2 id="detailTitle">Invoice details</h2><div id="detailMeta" class="detail-meta"></div></div>
     <button id="backToInvoices" class="secondary-btn">← Back to Invoice List</button>
   </div>
   <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>SKU</th>
-          <th>Item Name</th>
-          <th>Quantity</th>
-          <th>Retail Total</th>
-          <th>VAT %</th>
-          <th>Price with VAT Total</th>
-        </tr>
-      </thead>
-      <tbody id="detailRows"></tbody>
-    </table>
+    <table><thead><tr>
+      <th>SKU</th><th>Item Name</th><th>Quantity</th><th>Retail Total</th><th>VAT %</th><th>Price with VAT Total</th>
+    </tr></thead><tbody id="detailRows"></tbody></table>
   </div>
-  <div class="detail-total">
-    <span>Total amount:</span>
-    <span id="detailTotal">0.00 AED</span>
-  </div>
+  <div class="detail-total"><span>Total amount:</span><span id="detailTotal">0.00 AED</span></div>
 </div>
 </section>
 </main>
@@ -246,743 +173,541 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 <script>
 "use strict";
 
-const DATABASE_URL = "./APG%20Master.json";
-const INVOICES_KEY = "pharmacyPlanB_invoices_v1";
-const SERIAL_KEY = "pharmacyPlanB_nextInvoiceSerial_v1";
+const DATABASE_URL="./APG%20Master.json";
+const INVOICES_KEY="pharmacyPlanB_invoices_v1";
+const SERIAL_KEY="pharmacyPlanB_nextInvoiceSerial_v1";
 
-let items = [];
-let invoiceLines = [];
-let invoices = loadInvoices();
-let editingInvoiceNumber = null;
-let activeDropdownIndex = null;
+let items=[];
+let invoiceLines=[];
+let invoices=loadInvoices();
+let editingInvoiceNumber=null;
+let activeDropdownIndex=null;
 
-const $ = id => document.getElementById(id);
+const $=id=>document.getElementById(id);
+const money=value=>Number(value||0).toLocaleString("en-AE",{minimumFractionDigits:2,maximumFractionDigits:2});
+const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 
-const money = value => Number(value || 0).toLocaleString("en-AE", {
-  minimumFractionDigits:2,
-  maximumFractionDigits:2
-});
-
-const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
-  "&":"&amp;",
-  "<":"&lt;",
-  ">":"&gt;",
-  '"':"&quot;",
-  "'":"&#39;"
-}[ch]));
-
-function loadInvoices() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(INVOICES_KEY) || "[]");
-    return Array.isArray(saved) ? saved : [];
-  } catch(error) {
-    console.error("Could not read saved invoices:",error);
-    return [];
-  }
+function loadInvoices(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(INVOICES_KEY)||"[]");
+    return Array.isArray(saved)?saved:[];
+  }catch(error){console.error(error);return[];}
 }
-
-function saveInvoices() {
-  localStorage.setItem(INVOICES_KEY,JSON.stringify(invoices));
+function saveInvoices(){localStorage.setItem(INVOICES_KEY,JSON.stringify(invoices));}
+function formatDate(value){
+  const date=new Date(value);
+  if(Number.isNaN(date.getTime()))return String(value||"");
+  return [String(date.getDate()).padStart(2,"0"),String(date.getMonth()+1).padStart(2,"0"),date.getFullYear()].join("/");
 }
-
-function formatDate(dateValue) {
-  const date = new Date(dateValue);
-  if (Number.isNaN(date.getTime())) return String(dateValue || "");
-  return [
-    String(date.getDate()).padStart(2,"0"),
-    String(date.getMonth()+1).padStart(2,"0"),
-    date.getFullYear()
-  ].join("/");
-}
-
-function normalizeItem(raw) {
-  return {
-    sku:String(raw["Item Code"] ?? "").trim(),
-    barcode:String(raw["Barcode"] ?? "").trim(),
-    barcode2:String(raw["BarCode 2"] ?? "").trim(),
-    name:String(raw["Item Name"] ?? "").trim(),
-    retail:Number(String(raw["Retail"] ?? "0").replace(/,/g,"")) || 0,
-    vat:Number(String(raw["Tax %"] ?? "0").replace(/,/g,"")) || 0,
-    priceVat:Number(String(raw["Price with VAT"] ?? "0").replace(/,/g,"")) || 0
+function normalizeItem(raw){
+  return{
+    sku:String(raw["Item Code"]??"").trim(),
+    barcode:String(raw["Barcode"]??"").trim(),
+    barcode2:String(raw["BarCode 2"]??"").trim(),
+    name:String(raw["Item Name"]??"").trim(),
+    retail:Number(String(raw["Retail"]??"0").replace(/,/g,""))||0,
+    vat:Number(String(raw["Tax %"]??"0").replace(/,/g,""))||0,
+    priceVat:Number(String(raw["Price with VAT"]??"0").replace(/,/g,""))||0
   };
 }
-
-async function loadDatabase() {
-  const status = $("databaseStatus");
-  try {
-    const response = await fetch(DATABASE_URL,{cache:"no-store"});
-    if (!response.ok) throw new Error("HTTP "+response.status);
-    const data = await response.json();
-    if (!Array.isArray(data)) throw new Error("The JSON root must be an array.");
-
-    items = data.map(normalizeItem).filter(item => item.sku || item.name);
-
-    status.textContent = `Database ready · ${items.length.toLocaleString()} items`;
+async function loadDatabase(){
+  const status=$("databaseStatus");
+  try{
+    const response=await fetch(DATABASE_URL,{cache:"no-store"});
+    if(!response.ok)throw new Error("HTTP "+response.status);
+    const data=await response.json();
+    if(!Array.isArray(data))throw new Error("JSON root must be an array.");
+    items=data.map(normalizeItem).filter(item=>item.sku||item.name);
+    status.textContent=`Database ready · ${items.length.toLocaleString()} items`;
     status.classList.remove("error");
     updateTotal();
-  } catch(error) {
+  }catch(error){
     console.error(error);
-    status.textContent = "Could not load APG Master.json. Check the file name and location.";
+    status.textContent="Could not load APG Master.json. Check file name and location.";
     status.classList.add("error");
-    $("createInvoiceBtn").disabled = true;
+    $("createInvoiceBtn").disabled=true;
   }
 }
-
-function showTab(tabName) {
+function showTab(tabName){
   closeAllSuggestions();
-
-  document.querySelectorAll(".tab").forEach(button => {
-    button.classList.toggle("active",button.dataset.tab === tabName);
-  });
-
-  $("createPanel").classList.toggle("active",tabName === "create");
-  $("invoicesPanel").classList.toggle("active",tabName === "invoices");
-  $("detailPanel").classList.toggle("active",tabName === "detail");
-
-  if (tabName === "invoices") renderInvoiceList();
+  document.querySelectorAll(".tab").forEach(button=>button.classList.toggle("active",button.dataset.tab===tabName));
+  $("createPanel").classList.toggle("active",tabName==="create");
+  $("invoicesPanel").classList.toggle("active",tabName==="invoices");
+  $("detailPanel").classList.toggle("active",tabName==="detail");
+  if(tabName==="invoices")renderInvoiceList();
 }
+document.querySelectorAll(".tab").forEach(button=>button.addEventListener("click",()=>showTab(button.dataset.tab)));
+$("backToInvoices").addEventListener("click",()=>showTab("invoices"));
 
-document.querySelectorAll(".tab").forEach(button => {
-  button.addEventListener("click",() => showTab(button.dataset.tab));
-});
-
-$("backToInvoices").addEventListener("click",() => showTab("invoices"));
-
-function createBlankLine() {
-  return {item:null,query:"",quantity:1};
+function createBlankLine(){return{item:null,query:"",quantity:1};}
+function closeAllSuggestions(){
+  document.querySelectorAll(".suggestions").forEach(dropdown=>dropdown.remove());
+  activeDropdownIndex=null;
 }
-
-function closeAllSuggestions() {
-  document.querySelectorAll(".suggestions").forEach(dropdown => dropdown.remove());
-  activeDropdownIndex = null;
-}
-
-
-function positionSuggestions(index) {
-  const input = document.querySelector(`.search-input[data-index="${index}"]`);
-  const dropdown = $("suggestions-"+index);
-  if (!input || !dropdown) return;
-
-  const rect = input.getBoundingClientRect();
-  const availableBelow = window.innerHeight - rect.bottom - 8;
-  const availableAbove = rect.top - 8;
-
-  let top;
-  let maxHeight;
-
-  if (availableBelow >= 140 || availableBelow >= availableAbove) {
-    top = rect.bottom + 4;
-    maxHeight = Math.max(100, Math.min(300, availableBelow));
-  } else {
-    maxHeight = Math.max(100, Math.min(300, availableAbove));
-    top = Math.max(4, rect.top - maxHeight - 4);
+function positionSuggestions(index){
+  const input=document.querySelector(`.search-input[data-index="${index}"]`);
+  const dropdown=$("suggestions-"+index);
+  if(!input||!dropdown)return;
+  const rect=input.getBoundingClientRect();
+  const below=window.innerHeight-rect.bottom-8;
+  const above=rect.top-8;
+  let top,maxHeight;
+  if(below>=140||below>=above){
+    top=rect.bottom+4;maxHeight=Math.max(100,Math.min(300,below));
+  }else{
+    maxHeight=Math.max(100,Math.min(300,above));top=Math.max(4,rect.top-maxHeight-4);
   }
-
-  dropdown.style.display = "block";
-  dropdown.style.left = Math.max(4, rect.left) + "px";
-  dropdown.style.top = top + "px";
-  dropdown.style.width = rect.width + "px";
-  dropdown.style.maxHeight = maxHeight + "px";
-  dropdown.style.overflowY = "auto";
+  dropdown.style.display="block";
+  dropdown.style.left=Math.max(4,rect.left)+"px";
+  dropdown.style.top=top+"px";
+  dropdown.style.width=rect.width+"px";
+  dropdown.style.maxHeight=maxHeight+"px";
+  dropdown.style.overflowY="auto";
 }
 
-
-function renderInvoiceRows() {
+function renderInvoiceRows(){
   closeAllSuggestions();
-
-  const tbody = $("invoiceRows");
-  tbody.innerHTML = "";
-
-  invoiceLines.forEach((line,index) => {
-    const tr = document.createElement("tr");
-    const item = line.item;
-    const quantity = Math.max(1,Number(line.quantity) || 1);
-
-    tr.innerHTML = `
+  const tbody=$("invoiceRows");
+  tbody.innerHTML="";
+  invoiceLines.forEach((line,index)=>{
+    const tr=document.createElement("tr");
+    const item=line.item;
+    const quantity=Math.max(1,Number(line.quantity)||1);
+    tr.innerHTML=`
       <td class="search-cell">
         <div class="search-wrap">
           <input class="search-input" type="text" autocomplete="off"
             placeholder="Scan barcode or enter SKU / item name"
             aria-label="Search item ${index+1}"
-            value="${escapeHtml(item ? item.sku : line.query)}"
-            data-index="${index}">
+            value="${escapeHtml(item?item.sku:line.query)}" data-index="${index}">
         </div>
       </td>
-      <td class="data-cell item-name ${item ? "" : "empty-value"}">
-        ${item ? escapeHtml(item.name) : "—"}
-      </td>
-      <td>
-        <input type="number" class="quantity-input"
-          data-quantity="${index}" min="1" step="1"
-          value="${quantity}" ${item ? "" : "disabled"}
-          style="width:80px;padding:9px;border:1px solid #cbd8d2;border-radius:8px;">
-      </td>
-      <td class="data-cell">${item ? money(item.retail*quantity) : "—"}</td>
-      <td class="data-cell">${item ? money(item.vat)+"%" : "—"}</td>
-      <td class="data-cell">${item ? money(item.priceVat*quantity) : "—"}</td>
-      <td>
-        <button class="add-btn" type="button" title="Add another item row"
-          aria-label="Add another item row" data-add="${index}"
-          ${item ? "" : "disabled"}>+</button>
-      </td>
-    `;
-
+      <td class="data-cell item-name ${item?"":"empty-value"}">${item?escapeHtml(item.name):"—"}</td>
+      <td><input type="number" class="quantity-input" data-quantity="${index}" min="1" step="1"
+        value="${quantity}" ${item?"":"disabled"} style="width:80px;padding:9px;border:1px solid #cbd8d2;border-radius:8px"></td>
+      <td class="data-cell">${item?money(item.retail*quantity):"—"}</td>
+      <td class="data-cell">${item?money(item.vat)+"%":"—"}</td>
+      <td class="data-cell">${item?money(item.priceVat*quantity):"—"}</td>
+      <td><div class="row-button-group">
+        <button class="add-btn" type="button" title="Add another item row" data-add="${index}" ${item?"":"disabled"}>+</button>
+        ${index>0?`<button class="remove-row-btn" type="button" title="Remove this item row" aria-label="Remove item row" data-remove="${index}">×</button>`:""}
+      </div></td>`;
     tbody.appendChild(tr);
   });
 
-
-tbody.querySelectorAll(".search-input").forEach(input => {
-  input.addEventListener("input", onSearchInput);
-  input.addEventListener("keydown", onSearchKeydown);
-});
-
-
-  tbody.querySelectorAll(".quantity-input").forEach(input => {
-    input.addEventListener("input",event => {
-      const index = Number(event.currentTarget.dataset.quantity);
-      const value = Math.floor(Number(event.currentTarget.value));
-
-      if (value >= 1) {
-        invoiceLines[index].quantity = value;
-        const row = event.currentTarget.closest("tr");
-        const item = invoiceLines[index].item;
-
-        if (item) {
-          row.cells[3].textContent = money(item.retail*value);
-          row.cells[5].textContent = money(item.priceVat*value);
+  tbody.querySelectorAll(".search-input").forEach(input=>{
+    input.addEventListener("input",onSearchInput);
+    input.addEventListener("keydown",onSearchKeydown);
+  });
+  tbody.querySelectorAll(".quantity-input").forEach(input=>{
+    input.addEventListener("input",event=>{
+      const index=Number(event.currentTarget.dataset.quantity);
+      const value=Math.floor(Number(event.currentTarget.value));
+      if(value>=1){
+        invoiceLines[index].quantity=value;
+        const row=event.currentTarget.closest("tr");
+        const item=invoiceLines[index].item;
+        if(item){
+          row.cells[3].textContent=money(item.retail*value);
+          row.cells[5].textContent=money(item.priceVat*value);
         }
         updateTotal();
       }
     });
-
-    input.addEventListener("change",event => {
-      const index = Number(event.currentTarget.dataset.quantity);
-      const value = Math.floor(Number(event.currentTarget.value));
-      invoiceLines[index].quantity = value >= 1 ? value : 1;
+    input.addEventListener("change",event=>{
+      const index=Number(event.currentTarget.dataset.quantity);
+      const value=Math.floor(Number(event.currentTarget.value));
+      invoiceLines[index].quantity=value>=1?value:1;
       renderInvoiceRows();
     });
   });
-
-  tbody.querySelectorAll("[data-add]").forEach(button => {
-    button.addEventListener("click",() => addNextLine(Number(button.dataset.add)));
-  });
-
+  tbody.querySelectorAll("[data-add]").forEach(button=>button.addEventListener("click",()=>addNextLine(Number(button.dataset.add))));
+  tbody.querySelectorAll("[data-remove]").forEach(button=>button.addEventListener("click",()=>removeLine(Number(button.dataset.remove))));
   updateTotal();
 }
-
-function addNextLine(index) {
-  if (!invoiceLines[index]?.item) return;
-
-  if (index === invoiceLines.length-1) {
-    invoiceLines.push(createBlankLine());
-  } else if (!invoiceLines[index+1].item) {
-    // The next row is already available.
-  } else {
-    invoiceLines.splice(index+1,0,createBlankLine());
-  }
-
+function addNextLine(index){
+  if(!invoiceLines[index]?.item)return;
+  if(index===invoiceLines.length-1)invoiceLines.push(createBlankLine());
+  else if(!invoiceLines[index+1].item){}
+  else invoiceLines.splice(index+1,0,createBlankLine());
   renderInvoiceRows();
-
-  const nextInput = $("invoiceRows").querySelectorAll(".search-input")[index+1];
-  if (nextInput) nextInput.focus();
+  const next=$("invoiceRows").querySelectorAll(".search-input")[index+1];
+  if(next)next.focus();
 }
-
-function findExactBarcode(query) {
-  const scanned = String(query).trim();
-
-  return items.filter(item => {
-    const codes = [item.barcode,item.barcode2]
-      .flatMap(value => value.split(","))
-      .map(code => code.trim())
-      .filter(Boolean);
-
-    return codes.includes(scanned);
-  });
+function removeLine(index){
+  if(index<=0||index>=invoiceLines.length)return;
+  invoiceLines.splice(index,1);
+  if(!invoiceLines.length)invoiceLines=[createBlankLine()];
+  renderInvoiceRows();
 }
-
-function searchItems(query) {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-
-  const exactBarcode = findExactBarcode(query);
-  if (exactBarcode.length) return exactBarcode;
-
-  const exactSku = items.filter(item => item.sku.toLowerCase() === q);
-  if (exactSku.length) return exactSku.slice(0,10);
-
-  const starts = [];
-  const contains = [];
-
-  for (const item of items) {
-    const sku = item.sku.toLowerCase();
-    const name = item.name.toLowerCase();
-
-    if (sku.startsWith(q) || name.startsWith(q)) starts.push(item);
-    else if (sku.includes(q) || name.includes(q)) contains.push(item);
-
-    if (starts.length >= 20) break;
+function findExactBarcode(query){
+  const scanned=String(query).trim();
+  return items.filter(item=>[item.barcode,item.barcode2].flatMap(value=>value.split(",")).map(code=>code.trim()).filter(Boolean).includes(scanned));
+}
+function searchItems(query){
+  const q=query.trim().toLowerCase();
+  if(!q)return[];
+  const barcode=findExactBarcode(query);
+  if(barcode.length)return barcode;
+  const exactSku=items.filter(item=>item.sku.toLowerCase()===q);
+  if(exactSku.length)return exactSku.slice(0,10);
+  const starts=[],contains=[];
+  for(const item of items){
+    const sku=item.sku.toLowerCase(),name=item.name.toLowerCase();
+    if(sku.startsWith(q)||name.startsWith(q))starts.push(item);
+    else if(sku.includes(q)||name.includes(q))contains.push(item);
+    if(starts.length>=20)break;
   }
-
   return starts.concat(contains).slice(0,20);
 }
-
-function onSearchInput(event) {
-  const input = event.currentTarget;
-  const index = Number(input.dataset.index);
-  const query = input.value;
-
-  invoiceLines[index].query = query;
-  invoiceLines[index].item = null;
+function onSearchInput(event){
+  const input=event.currentTarget;
+  const index=Number(input.dataset.index);
+  const query=input.value;
+  invoiceLines[index].query=query;
+  invoiceLines[index].item=null;
   updateTotal();
-
   closeAllSuggestions();
-
-  const matches = searchItems(query);
-  if (!query.trim() || !matches.length) return;
-
-  const dropdown = document.createElement("div");
-  dropdown.className = "suggestions";
-  dropdown.id = "suggestions-"+index;
-
-  dropdown.innerHTML = matches.map((item,matchIndex) => `
-    <button type="button" class="suggestion" data-match="${matchIndex}">
+  const matches=searchItems(query);
+  if(!query.trim()||!matches.length)return;
+  const dropdown=document.createElement("div");
+  dropdown.className="suggestions";
+  dropdown.id="suggestions-"+index;
+  dropdown.innerHTML=matches.map((item,i)=>`
+    <button type="button" class="suggestion" data-match="${i}">
       <strong>${escapeHtml(item.sku)} · ${escapeHtml(item.name)}</strong>
       <small>Retail ${money(item.retail)} · VAT ${money(item.vat)}% · With VAT ${money(item.priceVat)}</small>
-    </button>
-  `).join("");
-
+    </button>`).join("");
   document.body.appendChild(dropdown);
-  activeDropdownIndex = index;
+  activeDropdownIndex=index;
   positionSuggestions(index);
-
-  dropdown.querySelectorAll(".suggestion").forEach((button,matchIndex) => {
-    button.addEventListener("click",() => selectItem(index,matches[matchIndex]));
+  dropdown.querySelectorAll(".suggestion").forEach((button,i)=>{
+    button.addEventListener("click",()=>selectItem(index,matches[i]));
   });
 }
-
-function onSearchKeydown(event) {
-  if (event.key === "Enter") {
+function onSearchKeydown(event){
+  if(event.key==="Enter"){
     event.preventDefault();
-
-    const index = Number(event.currentTarget.dataset.index);
-    const query = event.currentTarget.value.trim();
-
-    const exactBarcodes = findExactBarcode(query);
-
-    if (exactBarcodes.length === 1) {
-      selectItem(index,exactBarcodes[0]);
-      return;
-    }
-
-    if (exactBarcodes.length > 1) {
-      const dropdown = $("suggestions-"+index);
-      if (dropdown) dropdown.style.display = "block";
-      return;
-    }
-
-    const exactSku = items.find(item =>
-      item.sku.toLowerCase() === query.toLowerCase()
-    );
-
-    if (exactSku) {
-      selectItem(index,exactSku);
-      return;
-    }
-
-    const matches = searchItems(query);
-    if (matches.length === 1) selectItem(index,matches[0]);
-
-  } else if (event.key === "Escape") {
-    closeAllSuggestions();
-  }
+    const index=Number(event.currentTarget.dataset.index);
+    const query=event.currentTarget.value.trim();
+    const barcodes=findExactBarcode(query);
+    if(barcodes.length===1){selectItem(index,barcodes[0]);return;}
+    if(barcodes.length>1)return;
+    const sku=items.find(item=>item.sku.toLowerCase()===query.toLowerCase());
+    if(sku){selectItem(index,sku);return;}
+    const matches=searchItems(query);
+    if(matches.length===1)selectItem(index,matches[0]);
+  }else if(event.key==="Escape")closeAllSuggestions();
 }
-
-function selectItem(index,item) {
-  const quantity = invoiceLines[index]?.quantity || 1;
-
-  invoiceLines[index] = {
-    item,
-    query:item.sku,
-    quantity
-  };
-
+function selectItem(index,item){
+  const quantity=invoiceLines[index]?.quantity||1;
+  invoiceLines[index]={item,query:item.sku,quantity};
   renderInvoiceRows();
 }
-
-function updateTotal() {
-  const total = invoiceLines.reduce((sum,line) => {
-    if (!line.item) return sum;
-    const quantity = Math.max(1,Number(line.quantity) || 1);
-    return sum+(line.item.priceVat*quantity);
-  },0);
-
-  $("invoiceTotal").textContent = money(total)+" AED";
-
-  $("createInvoiceBtn").disabled =
-    !items.length || !invoiceLines.some(line => line.item);
+function updateTotal(){
+  const total=invoiceLines.reduce((sum,line)=>sum+(line.item?line.item.priceVat*Math.max(1,Number(line.quantity)||1):0),0);
+  $("invoiceTotal").textContent=money(total)+" AED";
+  $("createInvoiceBtn").disabled=!items.length||!invoiceLines.some(line=>line.item);
 }
 
-function getCustomerDetails() {
-  return {
+function getCustomerDetails(){
+  return{
     customerNumber:$("customerNumber").value.trim(),
     customerName:$("customerName").value.trim(),
+    areaName:$("areaName").value.trim(),
     locationLink:$("locationLink").value.trim(),
     buildingNumber:$("buildingNumber").value.trim()
   };
 }
-
-function validateCustomerDetails() {
-  const fields = [
-    "customerNumber",
-    "customerName",
-    "locationLink",
-    "buildingNumber"
-  ];
-
-  let valid = true;
-
-  fields.forEach(id => {
-    const input = $(id);
-    input.classList.remove("invalid");
-
-    if (!input.value.trim()) {
-      input.classList.add("invalid");
-      valid = false;
-    }
+function validateCustomerDetails(){
+  const fields=["customerNumber","customerName","areaName","locationLink","buildingNumber"];
+  let valid=true;
+  fields.forEach(id=>{
+    const input=$(id);input.classList.remove("invalid");
+    if(!input.value.trim()){input.classList.add("invalid");valid=false;}
   });
-
-  const location = $("locationLink");
-  if (location.value.trim()) {
-    try {
-      const url = new URL(location.value.trim());
-      if (!["http:","https:"].includes(url.protocol)) throw new Error("Invalid URL");
-    } catch(error) {
+  const location=$("locationLink");
+  if(location.value.trim()){
+    try{
+      const url=new URL(location.value.trim());
+      if(!["http:","https:"].includes(url.protocol))throw new Error("Invalid URL");
+    }catch(error){
       location.classList.add("invalid");
       alert("Please enter a valid location URL, such as a Google Maps link.");
-      location.focus();
-      return false;
+      location.focus();return false;
     }
   }
-
-  if (!valid) {
-    alert("Please complete all four mandatory customer details before saving the invoice.");
-    const firstMissing = fields.map(id => $(id)).find(input => !input.value.trim());
-    if (firstMissing) firstMissing.focus();
+  if(!valid){
+    alert("Please complete all five mandatory customer details before saving the invoice.");
+    const first=fields.map(id=>$(id)).find(input=>!input.value.trim());
+    if(first)first.focus();
     return false;
   }
-
   return true;
 }
-
-function nextInvoiceNumber() {
-  let serial = Number(localStorage.getItem(SERIAL_KEY) || "1");
-  if (!Number.isFinite(serial) || serial < 1) serial = 1;
-
+function nextInvoiceNumber(){
+  let serial=Number(localStorage.getItem(SERIAL_KEY)||"1");
+  if(!Number.isFinite(serial)||serial<1)serial=1;
   localStorage.setItem(SERIAL_KEY,String(serial+1));
-  return "INV-"+String(serial).padStart(6,"0");
+  return"INV-"+String(serial).padStart(6,"0");
 }
-
-function resetInvoiceForm() {
-  editingInvoiceNumber = null;
-  invoiceLines = [createBlankLine()];
-
-  $("customerNumber").value = "";
-  $("customerName").value = "";
-  $("locationLink").value = "";
-  $("buildingNumber").value = "";
-
-  $("createHeading").textContent = "Create Invoice";
-  $("createInvoiceBtn").textContent = "Create Invoice";
-  $("cancelEditBtn").style.display = "none";
-
+function resetInvoiceForm(){
+  editingInvoiceNumber=null;
+  invoiceLines=[createBlankLine()];
+  ["customerNumber","customerName","areaName","locationLink","buildingNumber"].forEach(id=>$(id).value="");
+  $("createHeading").textContent="Create Invoice";
+  $("createInvoiceBtn").textContent="Create Invoice";
+  $("cancelEditBtn").style.display="none";
   renderInvoiceRows();
 }
-
-function createInvoice() {
-  if (!validateCustomerDetails()) return;
-
-  const lines = invoiceLines
-    .filter(line => line.item)
-    .map(line => {
-      const quantity = Math.max(1,Number(line.quantity) || 1);
-
-      return {
-        sku:line.item.sku,
-        name:line.item.name,
-        retail:line.item.retail,
-        vat:line.item.vat,
-        priceVat:line.item.priceVat,
-        quantity,
-        retailTotal:line.item.retail*quantity,
-        priceVatTotal:line.item.priceVat*quantity
-      };
-    });
-
-  if (!lines.length) {
-    alert("Please add at least one item before saving the invoice.");
-    return;
-  }
-
-  const customer = getCustomerDetails();
-
-  if (editingInvoiceNumber) {
-    const invoiceIndex = invoices.findIndex(
-      invoice => invoice.number === editingInvoiceNumber
-    );
-
-    if (invoiceIndex === -1) {
-      alert("The invoice could not be found.");
-      return;
-    }
-
-    const oldInvoice = invoices[invoiceIndex];
-
-    const updatedInvoice = {
-      ...oldInvoice,
-      ...customer,
-      lines,
-      total:lines.reduce((sum,line) => sum+line.priceVatTotal,0),
-      updatedAt:new Date().toISOString()
+function createInvoice(){
+  if(!validateCustomerDetails())return;
+  const lines=invoiceLines.filter(line=>line.item).map(line=>{
+    const quantity=Math.max(1,Number(line.quantity)||1);
+    return{
+      sku:line.item.sku,name:line.item.name,retail:line.item.retail,
+      vat:line.item.vat,priceVat:line.item.priceVat,quantity,
+      retailTotal:line.item.retail*quantity,priceVatTotal:line.item.priceVat*quantity
     };
-
-    invoices[invoiceIndex] = updatedInvoice;
-
-    try {
-      saveInvoices();
-    } catch(error) {
-      invoices[invoiceIndex] = oldInvoice;
-      alert("Could not update this invoice. Browser storage may be full or disabled.");
-      console.error(error);
-      return;
-    }
-
+  });
+  if(!lines.length){alert("Please add at least one item before saving the invoice.");return;}
+  const customer=getCustomerDetails();
+  if(editingInvoiceNumber){
+    const index=invoices.findIndex(invoice=>invoice.number===editingInvoiceNumber);
+    if(index===-1){alert("The invoice could not be found.");return;}
+    const old=invoices[index];
+    invoices[index]={...old,...customer,lines,total:lines.reduce((sum,line)=>sum+line.priceVatTotal,0),updatedAt:new Date().toISOString()};
+    try{saveInvoices();}catch(error){invoices[index]=old;alert("Could not update invoice. Browser storage may be full or disabled.");console.error(error);return;}
     alert("Invoice "+editingInvoiceNumber+" updated successfully.");
-
-  } else {
-    const invoice = {
-      number:nextInvoiceNumber(),
-      createdAt:new Date().toISOString(),
-      ...customer,
-      lines,
-      total:lines.reduce((sum,line) => sum+line.priceVatTotal,0)
+  }else{
+    const invoice={
+      number:nextInvoiceNumber(),createdAt:new Date().toISOString(),...customer,
+      lines,total:lines.reduce((sum,line)=>sum+line.priceVatTotal,0)
     };
-
     invoices.unshift(invoice);
-
-    try {
-      saveInvoices();
-    } catch(error) {
-      invoices.shift();
-      alert("Could not save this invoice. Browser storage may be full or disabled.");
-      console.error(error);
-      return;
-    }
-
+    try{saveInvoices();}catch(error){invoices.shift();alert("Could not save invoice. Browser storage may be full or disabled.");console.error(error);return;}
     alert("Invoice "+invoice.number+" created successfully.");
   }
-
-  resetInvoiceForm();
-  updateInvoiceCount();
-  renderInvoiceList();
-  showTab("invoices");
+  resetInvoiceForm();updateInvoiceCount();renderInvoiceList();showTab("invoices");
 }
-
 $("createInvoiceBtn").addEventListener("click",createInvoice);
-
-$("cancelEditBtn").addEventListener("click",() => {
-  if (!confirm("Cancel editing this invoice? Your unsaved changes will be lost.")) return;
+$("cancelEditBtn").addEventListener("click",()=>{
+  if(!confirm("Cancel editing this invoice? Your unsaved changes will be lost."))return;
   resetInvoiceForm();
 });
 
-function updateInvoiceCount() {
-  $("invoiceCount").textContent = invoices.length ? `(${invoices.length})` : "";
-}
-
-function renderInvoiceList() {
-  const tbody = $("invoiceListRows");
-  tbody.innerHTML = "";
-
-  $("invoiceEmpty").style.display = invoices.length ? "none" : "block";
-
-  invoices.forEach(invoice => {
-    const tr = document.createElement("tr");
-    const date = formatDate(invoice.createdAt);
-    const customerName = invoice.customerName || "—";
-    const customerNumber = invoice.customerNumber || "—";
-
-    tr.innerHTML = `
-      <td>
-        <button class="invoice-link" type="button"
-          data-invoice="${escapeHtml(invoice.number)}">
-          ${escapeHtml(invoice.number)}
-        </button>
-      </td>
-      <td>${escapeHtml(date)}</td>
-      <td>${escapeHtml(customerName)}</td>
-      <td>${escapeHtml(customerNumber)}</td>
+function updateInvoiceCount(){$("invoiceCount").textContent=invoices.length?`(${invoices.length})`:"";}
+function renderInvoiceList(){
+  const tbody=$("invoiceListRows");
+  tbody.innerHTML="";
+  $("invoiceEmpty").style.display=invoices.length?"none":"block";
+  invoices.forEach(invoice=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML=`
+      <td><button class="invoice-link" type="button" data-invoice="${escapeHtml(invoice.number)}">${escapeHtml(invoice.number)}</button></td>
+      <td>${escapeHtml(formatDate(invoice.createdAt))}</td>
+      <td>${escapeHtml(invoice.customerName||"—")}</td>
+      <td>${escapeHtml(invoice.customerNumber||"—")}</td>
       <td>${invoice.lines.length}</td>
       <td>${money(invoice.total)} AED</td>
-      <td>
-        <div class="row-actions">
-          <button class="icon-btn edit-btn" type="button"
-            title="Edit invoice" aria-label="Edit invoice"
-            data-edit="${escapeHtml(invoice.number)}">✎</button>
-          <button class="icon-btn delete-btn" type="button"
-            title="Delete invoice" aria-label="Delete invoice"
-            data-delete="${escapeHtml(invoice.number)}">✕</button>
-        </div>
-      </td>
-    `;
-
+      <td><div class="row-actions">
+        <button class="icon-btn print-btn" type="button" title="Print invoice" aria-label="Print invoice" data-print="${escapeHtml(invoice.number)}">🖨</button>
+        <button class="icon-btn edit-btn" type="button" title="Edit invoice" aria-label="Edit invoice" data-edit="${escapeHtml(invoice.number)}">✎</button>
+        <button class="icon-btn delete-btn" type="button" title="Delete invoice" aria-label="Delete invoice" data-delete="${escapeHtml(invoice.number)}">✕</button>
+      </div></td>`;
     tbody.appendChild(tr);
   });
-
-  tbody.querySelectorAll("[data-invoice]").forEach(button => {
-    button.addEventListener("click",() => openInvoice(button.dataset.invoice));
-  });
-
-  tbody.querySelectorAll("[data-edit]").forEach(button => {
-    button.addEventListener("click",() => editInvoice(button.dataset.edit));
-  });
-
-  tbody.querySelectorAll("[data-delete]").forEach(button => {
-    button.addEventListener("click",() => deleteInvoice(button.dataset.delete));
-  });
-
-  $("invoiceListStatus").textContent =
-    `${invoices.length} saved invoice${invoices.length === 1 ? "" : "s"}`;
-
+  tbody.querySelectorAll("[data-invoice]").forEach(button=>button.addEventListener("click",()=>openInvoice(button.dataset.invoice)));
+  tbody.querySelectorAll("[data-edit]").forEach(button=>button.addEventListener("click",()=>editInvoice(button.dataset.edit)));
+  tbody.querySelectorAll("[data-delete]").forEach(button=>button.addEventListener("click",()=>deleteInvoice(button.dataset.delete)));
+  tbody.querySelectorAll("[data-print]").forEach(button=>button.addEventListener("click",()=>printInvoice(button.dataset.print)));
+  $("invoiceListStatus").textContent=`${invoices.length} saved invoice${invoices.length===1?"":"s"}`;
   updateInvoiceCount();
 }
 
-function editInvoice(number) {
-  const invoice = invoices.find(entry => entry.number === number);
-  if (!invoice) return;
-
-  editingInvoiceNumber = number;
-
-  $("customerNumber").value = invoice.customerNumber || "";
-  $("customerName").value = invoice.customerName || "";
-  $("locationLink").value = invoice.locationLink || "";
-  $("buildingNumber").value = invoice.buildingNumber || "";
-
-  invoiceLines = invoice.lines.map(line => ({
+function editInvoice(number){
+  const invoice=invoices.find(entry=>entry.number===number);
+  if(!invoice)return;
+  editingInvoiceNumber=number;
+  $("customerNumber").value=invoice.customerNumber||"";
+  $("customerName").value=invoice.customerName||"";
+  $("areaName").value=invoice.areaName||"";
+  $("locationLink").value=invoice.locationLink||"";
+  $("buildingNumber").value=invoice.buildingNumber||"";
+  invoiceLines=invoice.lines.map(line=>({
     item:{
-      sku:line.sku,
-      name:line.name,
-      retail:Number(line.retail) || 0,
-      vat:Number(line.vat) || 0,
-      priceVat:Number(line.priceVat) || 0,
-      barcode:"",
-      barcode2:""
+      sku:line.sku,name:line.name,retail:Number(line.retail)||0,
+      vat:Number(line.vat)||0,priceVat:Number(line.priceVat)||0,barcode:"",barcode2:""
     },
-    query:line.sku,
-    quantity:Math.max(1,Number(line.quantity) || 1)
+    query:line.sku,quantity:Math.max(1,Number(line.quantity)||1)
   }));
-
-  if (!invoiceLines.length) invoiceLines = [createBlankLine()];
-
-  $("createHeading").textContent = "Edit Invoice – "+number;
-  $("createInvoiceBtn").textContent = "Update Invoice";
-  $("cancelEditBtn").style.display = "inline-block";
-
-  renderInvoiceRows();
-  showTab("create");
-  window.scrollTo({top:0,behavior:"smooth"});
+  if(!invoiceLines.length)invoiceLines=[createBlankLine()];
+  $("createHeading").textContent="Edit Invoice – "+number;
+  $("createInvoiceBtn").textContent="Update Invoice";
+  $("cancelEditBtn").style.display="inline-block";
+  renderInvoiceRows();showTab("create");window.scrollTo({top:0,behavior:"smooth"});
+}
+function deleteInvoice(number){
+  const invoice=invoices.find(entry=>entry.number===number);
+  if(!invoice)return;
+  if(!confirm("Are you sure you want to delete invoice "+number+"?\n\nCustomer: "+(invoice.customerName||"Not recorded")+"\nTotal: "+money(invoice.total)+" AED\n\nThis action cannot be undone."))return;
+  const old=[...invoices];
+  invoices=invoices.filter(entry=>entry.number!==number);
+  try{saveInvoices();}catch(error){invoices=old;alert("Could not delete invoice. Please check browser storage.");console.error(error);return;}
+  renderInvoiceList();alert("Invoice "+number+" deleted.");
 }
 
-function deleteInvoice(number) {
-  const invoice = invoices.find(entry => entry.number === number);
-  if (!invoice) return;
-
-  const confirmed = confirm(
-    "Are you sure you want to delete invoice "+number+"?\n\n"+
-    "Customer: "+(invoice.customerName || "Not recorded")+
-    "\nTotal: "+money(invoice.total)+" AED"+
-    "\n\nThis action cannot be undone."
-  );
-
-  if (!confirmed) return;
-
-  const oldInvoices = [...invoices];
-  invoices = invoices.filter(entry => entry.number !== number);
-
-  try {
-    saveInvoices();
-  } catch(error) {
-    invoices = oldInvoices;
-    alert("Could not delete the invoice. Please check browser storage.");
-    console.error(error);
+function printInvoice(number){
+  const invoice=invoices.find(entry=>entry.number===number);
+  if(!invoice)return;
+  const printWindow=window.open("","_blank","width=420,height=700");
+  if(!printWindow){
+    alert("Please allow pop-ups for this website to print invoices.");
     return;
   }
-
-  renderInvoiceList();
-  alert("Invoice "+number+" deleted.");
+  const date=formatDate(invoice.createdAt);
+  const rows=invoice.lines.map(line=>{
+    const qty=Math.max(1,Number(line.quantity)||1);
+    const unit=Number(line.priceVat)||0;
+    const total=line.priceVatTotal??unit*qty;
+    return`
+      <tr>
+        <td class="product">${escapeHtml(line.name)}</td>
+        <td class="qty">${qty}</td>
+        <td class="unit">${money(unit)}</td>
+        <td class="amount">${money(total)}</td>
+      </tr>`;
+  }).join("");
+  const itemSubtotal=invoice.lines.reduce((sum,line)=>sum+(Number(line.retailTotal??(line.retail*(Number(line.quantity)||1)))||0),0);
+  const vatTotal=Number(invoice.total||0)-itemSubtotal;
+  const location=invoice.locationLink
+    ?`<div class="location"><a href="${escapeHtml(invoice.locationLink)}">Open location</a></div>`
+    :"";
+  const html=`
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>${escapeHtml(invoice.number)}</title>
+<style>
+*{box-sizing:border-box}
+@page{size:80mm auto;margin:3mm}
+html,body{margin:0;padding:0;width:100%;font-family:Arial,Helvetica,sans-serif;color:#111}
+body{width:74mm;margin:0 auto;font-size:10px}
+.receipt{width:100%;padding:2mm 0}
+.center{text-align:center}
+.heading{font-size:17px;font-weight:800;margin:0 0 3px}
+.subheading{font-size:10px;margin-bottom:8px}
+.rule{border-top:1px dashed #333;margin:7px 0}
+.meta{line-height:1.55;font-size:10px}
+table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:8px}
+th{font-size:9px;text-align:left;padding:4px 1px;border-bottom:1px solid #333}
+td{font-size:9px;padding:5px 1px;vertical-align:top;border-bottom:1px dotted #bbb}
+.product{width:40%;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.3}
+.qty{width:12%;text-align:center}
+.unit{width:22%;text-align:right}
+.amount{width:26%;text-align:right}
+.totals{margin-top:8px;line-height:1.7}
+.total-line{display:flex;justify-content:space-between}
+.grand{font-size:14px;font-weight:800;border-top:1px solid #111;padding-top:5px;margin-top:5px}
+.customer-footer{text-align:center;margin-top:18px;line-height:1.6;overflow-wrap:anywhere}
+.customer-name{font-size:13px;font-weight:800}
+.customer-number{font-size:11px;font-weight:700}
+.area-building{font-size:10px}
+.location{margin-top:7px;text-align:center;font-size:9px}
+.thanks{text-align:center;margin-top:12px;font-size:10px}
+@media print{body{width:74mm}.receipt{padding:0}a{color:#111;text-decoration:none}}
+</style>
+</head>
+<body>
+<div class="receipt">
+  <div class="center">
+    <div class="heading">PHARMACY SALES</div>
+    <div class="subheading">INVOICE</div>
+  </div>
+  <div class="rule"></div>
+  <div class="meta">
+    <div><strong>Invoice:</strong> ${escapeHtml(invoice.number)}</div>
+    <div><strong>Date:</strong> ${escapeHtml(date)}</div>
+    ${invoice.buildingNumber?`<div><strong>Building:</strong> ${escapeHtml(invoice.buildingNumber)}</div>`:""}
+    ${invoice.areaName?`<div><strong>Area:</strong> ${escapeHtml(invoice.areaName)}</div>`:""}
+  </div>
+  <div class="rule"></div>
+  <table>
+    <thead><tr><th class="product">ITEM</th><th class="qty">QTY</th><th class="unit">UNIT</th><th class="amount">TOTAL</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <div class="totals">
+    <div class="total-line"><span>Subtotal (excl. VAT)</span><span>${money(itemSubtotal)} AED</span></div>
+    <div class="total-line"><span>VAT</span><span>${money(vatTotal)} AED</span></div>
+    <div class="total-line grand"><span>TOTAL</span><span>${money(invoice.total)} AED</span></div>
+  </div>
+  <div class="rule"></div>
+  <div class="customer-footer">
+    <div class="customer-name">${escapeHtml(invoice.customerName||"")}</div>
+    <div class="customer-number">${escapeHtml(invoice.customerNumber||"")}</div>
+    <div class="area-building">${escapeHtml(invoice.areaName||"")} - ${escapeHtml(invoice.buildingNumber||"")}</div>
+  </div>
+  ${location}
+  <div class="thanks">Thank you</div>
+</div>
+<script>
+window.onload=function(){
+  window.focus();
+  setTimeout(function(){window.print();},300);
+};
+<\/script>
+</body>
+</html>`;
+  printWindow.document.open();
+  printWindow.document.write(html);
+  printWindow.document.close();
 }
 
-function openInvoice(number) {
-  const invoice = invoices.find(entry => entry.number === number);
-  if (!invoice) return;
-
-  $("detailTitle").textContent = invoice.number;
-
-  const date = new Date(invoice.createdAt);
-  const dateText = Number.isNaN(date.getTime())
-    ? invoice.createdAt
-    : formatDate(invoice.createdAt);
-
-  const customerInfo = [
-    "Date: "+dateText,
-    "Customer Number: "+(invoice.customerNumber || "—"),
-    "Customer Name: "+(invoice.customerName || "—"),
-    "Building No.: "+(invoice.buildingNumber || "—"),
-    invoice.locationLink
-      ? 'Location: <a href="'+escapeHtml(invoice.locationLink)+'" target="_blank" rel="noopener">Open location</a>'
-      : "Location: —"
-  ];
-
-  $("detailMeta").innerHTML = customerInfo.join("<br>");
-
-  $("detailRows").innerHTML = invoice.lines.map(line => {
-    const quantity = Math.max(1,Number(line.quantity) || 1);
-    const retailTotal = line.retailTotal ?? line.retail*quantity;
-    const priceVatTotal = line.priceVatTotal ?? line.priceVat*quantity;
-
-    return `
-      <tr>
-        <td class="data-cell">${escapeHtml(line.sku)}</td>
-        <td class="item-name">${escapeHtml(line.name)}</td>
-        <td class="data-cell">${quantity}</td>
-        <td class="data-cell">${money(retailTotal)}</td>
-        <td class="data-cell">${money(line.vat)}%</td>
-        <td class="data-cell">${money(priceVatTotal)}</td>
-      </tr>
-    `;
+function openInvoice(number){
+  const invoice=invoices.find(entry=>entry.number===number);
+  if(!invoice)return;
+  $("detailTitle").textContent=invoice.number;
+  const dateText=formatDate(invoice.createdAt);
+  const location=invoice.locationLink
+    ?'Location: <a href="'+escapeHtml(invoice.locationLink)+'" target="_blank" rel="noopener">Open location</a>'
+    :"Location: —";
+  $("detailMeta").innerHTML=[
+    "Date: "+escapeHtml(dateText),
+    "Customer Number: "+escapeHtml(invoice.customerNumber||"—"),
+    "Customer Name: "+escapeHtml(invoice.customerName||"—"),
+    "Area Name: "+escapeHtml(invoice.areaName||"—"),
+    "Building No.: "+escapeHtml(invoice.buildingNumber||"—"),
+    location
+  ].join("<br>");
+  $("detailRows").innerHTML=invoice.lines.map(line=>{
+    const quantity=Math.max(1,Number(line.quantity)||1);
+    const retailTotal=line.retailTotal??line.retail*quantity;
+    const priceVatTotal=line.priceVatTotal??line.priceVat*quantity;
+    return`<tr>
+      <td class="data-cell">${escapeHtml(line.sku)}</td>
+      <td class="item-name">${escapeHtml(line.name)}</td>
+      <td class="data-cell">${quantity}</td>
+      <td class="data-cell">${money(retailTotal)}</td>
+      <td class="data-cell">${money(line.vat)}%</td>
+      <td class="data-cell">${money(priceVatTotal)}</td>
+    </tr>`;
   }).join("");
-
-  $("detailTotal").textContent = money(invoice.total)+" AED";
+  $("detailTotal").textContent=money(invoice.total)+" AED";
   showTab("detail");
 }
 
-// Keep the dropdown aligned with its search field when the page moves.
-window.addEventListener("scroll",() => {
-  if (activeDropdownIndex !== null) {
-    positionSuggestions(activeDropdownIndex);
-  }
+window.addEventListener("scroll",()=>{
+  if(activeDropdownIndex!==null)positionSuggestions(activeDropdownIndex);
 },true);
-
-window.addEventListener("resize",() => {
-  if (activeDropdownIndex !== null) {
-    positionSuggestions(activeDropdownIndex);
-  }
+window.addEventListener("resize",()=>{
+  if(activeDropdownIndex!==null)positionSuggestions(activeDropdownIndex);
+});
+["customerNumber","customerName","areaName","locationLink","buildingNumber"].forEach(id=>{
+  $(id).addEventListener("input",()=>$(id).classList.remove("invalid"));
 });
 
-["customerNumber","customerName","locationLink","buildingNumber"].forEach(id => {
-  $(id).addEventListener("input",() => $(id).classList.remove("invalid"));
-});
-
-// Start with one empty row, then load the item master.
-invoiceLines = [createBlankLine()];
+invoiceLines=[createBlankLine()];
 renderInvoiceRows();
 updateInvoiceCount();
 loadDatabase();
