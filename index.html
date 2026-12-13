@@ -23,8 +23,12 @@
       color: var(--text);
       font-family: Arial, Helvetica, sans-serif;
     }
-    .app { max-width: 1440px; margin: 0 auto; padding: 24px; }
-    header { margin-bottom: 22px; }
+.app {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 24px;
+}    header { margin-bottom: 22px; }
     .brand-line { display: flex; align-items: center; gap: 12px; }
     .brand-mark {
       width: 42px; height: 42px; border-radius: 12px;
@@ -140,18 +144,17 @@
           </div>
           <div class="table-wrap">
             <table aria-label="Invoice items">
-              <thead>
-                <tr>
-<tr>
-  <th>SKU / Barcode / Item Name</th>
-  <th>Item Name</th>
-  <th>Quantity</th>
-  <th>Retail Total</th>
-  <th>VAT %</th>
-  <th>Price with VAT Total</th>
-  <th>Add</th>
-</tr>
-              </thead>
+<thead>
+  <tr>
+    <th>SKU / Barcode / Item Name</th>
+    <th>Item Name</th>
+    <th>Quantity</th>
+    <th>Retail Total</th>
+    <th>VAT %</th>
+    <th>Price with VAT Total</th>
+    <th>Add</th>
+  </tr>
+</thead>
               <tbody id="invoiceRows"></tbody>
             </table>
           </div>
@@ -196,7 +199,16 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>SKU</th><th>Item Name</th><th>Retail</th><th>VAT %</th><th>Price with VAT</th></tr></thead>
+<thead>
+  <tr>
+    <th>SKU</th>
+    <th>Item Name</th>
+    <th>Quantity</th>
+    <th>Retail Total</th>
+    <th>VAT %</th>
+    <th>Price with VAT Total</th>
+  </tr>
+</thead>             
               <tbody id="detailRows"></tbody>
             </table>
           </div>
@@ -292,40 +304,102 @@ function createBlankLine() {
     quantity: 1
   };
 }
-    function renderInvoiceRows() {
-      const tbody = $("invoiceRows");
-      tbody.innerHTML = "";
-      invoiceLines.forEach((line, index) => {
-        const tr = document.createElement("tr");
-        const item = line.item;
-        tr.innerHTML = `
-          <td class="search-cell">
-            <div class="search-wrap">
-              <input class="search-input" type="text" autocomplete="off"
-                placeholder="Scan barcode or enter SKU / item name"
-                aria-label="Search item ${index + 1}" value="${escapeHtml(item ? item.sku : line.query)}"
-                data-index="${index}">
-              <div class="suggestions" id="suggestions-${index}"></div>
-            </div>
-          </td>
-          <td class="data-cell item-name ${item ? "" : "empty-value"}">${item ? escapeHtml(item.name) : "—"}</td>
-          <td class="data-cell ${item ? "" : "empty-value"}">${item ? money(item.retail) : "—"}</td>
-          <td class="data-cell ${item ? "" : "empty-value"}">${item ? money(item.vat) + "%" : "—"}</td>
-          <td class="data-cell ${item ? "" : "empty-value"}">${item ? money(item.priceVat) : "—"}</td>
-          <td><button class="add-btn" type="button" title="Add another item row" aria-label="Add another item row" data-add="${index}" ${item ? "" : "disabled"}>+</button></td>
-        `;
-        tbody.appendChild(tr);
-      });
+function renderInvoiceRows() {
+  const tbody = $("invoiceRows");
+  tbody.innerHTML = "";
 
-      tbody.querySelectorAll(".search-input").forEach(input => {
-        input.addEventListener("input", onSearchInput);
-        input.addEventListener("keydown", onSearchKeydown);
-      });
-      tbody.querySelectorAll("[data-add]").forEach(button => {
-        button.addEventListener("click", () => addNextLine(Number(button.dataset.add)));
-      });
-      updateTotal();
-    }
+  invoiceLines.forEach((line, index) => {
+    const tr = document.createElement("tr");
+    const item = line.item;
+
+    const quantity = Math.max(1, Number(line.quantity) || 1);
+
+    tr.innerHTML = `
+      <td class="search-cell">
+        <div class="search-wrap">
+          <input class="search-input" type="text" autocomplete="off"
+            placeholder="Scan barcode or enter SKU / item name"
+            aria-label="Search item ${index + 1}"
+            value="${escapeHtml(item ? item.sku : line.query)}"
+            data-index="${index}">
+          <div class="suggestions" id="suggestions-${index}"></div>
+        </div>
+      </td>
+
+      <td class="data-cell item-name ${item ? "" : "empty-value"}">
+        ${item ? escapeHtml(item.name) : "—"}
+      </td>
+
+      <td>
+        <input
+          type="number"
+          class="quantity-input"
+          data-quantity="${index}"
+          min="1"
+          step="1"
+          value="${quantity}"
+          ${item ? "" : "disabled"}
+          style="width:80px;padding:9px;border:1px solid #cbd8d2;border-radius:8px;"
+        >
+      </td>
+
+      <td class="data-cell">
+        ${item ? money(item.retail * quantity) : "—"}
+      </td>
+
+      <td class="data-cell">
+        ${item ? money(item.vat) + "%" : "—"}
+      </td>
+
+      <td class="data-cell">
+        ${item ? money(item.priceVat * quantity) : "—"}
+      </td>
+
+      <td>
+        <button class="add-btn" type="button"
+          title="Add another item row"
+          aria-label="Add another item row"
+          data-add="${index}"
+          ${item ? "" : "disabled"}>+</button>
+      </td>
+    `;
+
+    tbody.appendChild(tr);
+  });
+
+  tbody.querySelectorAll(".search-input").forEach(input => {
+    input.addEventListener("input", onSearchInput);
+    input.addEventListener("keydown", onSearchKeydown);
+  });
+
+  tbody.querySelectorAll(".quantity-input").forEach(input => {
+    input.addEventListener("input", event => {
+      const index = Number(event.currentTarget.dataset.quantity);
+      const value = Math.floor(Number(event.currentTarget.value));
+
+if (value >= 1) {
+  invoiceLines[index].quantity = value;
+  renderInvoiceRows();
+}
+    });
+
+    input.addEventListener("change", event => {
+      const index = Number(event.currentTarget.dataset.quantity);
+      const value = Math.floor(Number(event.currentTarget.value));
+
+      invoiceLines[index].quantity = value >= 1 ? value : 1;
+      renderInvoiceRows();
+    });
+  });
+
+  tbody.querySelectorAll("[data-add]").forEach(button => {
+    button.addEventListener("click", () =>
+      addNextLine(Number(button.dataset.add))
+    );
+  });
+
+  updateTotal();
+}
 
     function addNextLine(index) {
       if (!invoiceLines[index]?.item) return;
@@ -362,8 +436,7 @@ function findExactBarcode(query) {
         const codes = [item.barcode, item.barcode2].flatMap(value => value.split(",")).map(x => x.trim());
         return codes.includes(query.trim());
       });
-      if (exactBarcode.length) return exactBarcode.slice(0, 10);
-
+if (exactBarcode.length) return exactBarcode;
       const exactSku = items.filter(item => item.sku.toLowerCase() === q);
       if (exactSku.length) return exactSku.slice(0, 10);
 
@@ -372,9 +445,8 @@ function findExactBarcode(query) {
       for (const item of items) {
         const sku = item.sku.toLowerCase();
         const name = item.name.toLowerCase();
-        const barcodes = (item.barcode + "," + item.barcode2).toLowerCase();
         if (sku.startsWith(q) || name.startsWith(q)) starts.push(item);
-        else if (sku.includes(q) || name.includes(q) || barcodes.includes(q)) contains.push(item);
+else if (sku.includes(q) || name.includes(q)) contains.push(item);        
         if (starts.length >= 20) break;
       }
       return starts.concat(contains).slice(0, 20);
@@ -406,43 +478,73 @@ function findExactBarcode(query) {
         button.addEventListener("click", () => selectItem(index, matches[matchIndex]));
       });
 
-      // Barcode readers commonly send Enter after the scanned code.
-      const exactBarcode = items.find(item => {
-        const codes = [item.barcode, item.barcode2].flatMap(value => value.split(",")).map(x => x.trim());
-        return codes.includes(query.trim());
-      });
-      if (exactBarcode) selectItem(index, exactBarcode);
+// Wait for Enter before selecting a scanned barcode.
+}
+
+function onSearchKeydown(event) {
+  if (event.key === "Enter") {
+    event.preventDefault();
+
+    const index = Number(event.currentTarget.dataset.index);
+    const query = event.currentTarget.value.trim();
+
+    const exactBarcodes = findExactBarcode(query);
+
+    if (exactBarcodes.length === 1) {
+      selectItem(index, exactBarcodes[0]);
+      return;
     }
 
-    function onSearchKeydown(event) {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        const index = Number(event.currentTarget.dataset.index);
-        const query = event.currentTarget.value.trim();
-        const matches = searchItems(query);
-        if (matches.length === 1) selectItem(index, matches[0]);
-        else if (matches.length > 1) {
-          const exact = matches.find(item => item.sku.toLowerCase() === query.toLowerCase());
-          if (exact) selectItem(index, exact);
-        }
-      } else if (event.key === "Escape") {
-        const index = Number(event.currentTarget.dataset.index);
-        $("suggestions-" + index).style.display = "none";
-      }
+    if (exactBarcodes.length > 1) {
+      $("suggestions-" + index).style.display = "block";
+      return;
     }
 
-    function selectItem(index, item) {
-      invoiceLines[index] = { item, query: item.sku };
-      renderInvoiceRows();
-      const input = $("invoiceRows").querySelectorAll(".search-input")[index];
-      if (input) input.focus();
+    const exactSku = items.find(
+      item => item.sku.toLowerCase() === query.toLowerCase()
+    );
+
+    if (exactSku) {
+      selectItem(index, exactSku);
+      return;
     }
 
-    function updateTotal() {
-      const total = invoiceLines.reduce((sum, line) => sum + (line.item ? line.item.priceVat : 0), 0);
-      $("invoiceTotal").textContent = money(total) + " AED";
-      $("createInvoiceBtn").disabled = !items.length || !invoiceLines.some(line => line.item);
+    const matches = searchItems(query);
+
+    if (matches.length === 1) {
+      selectItem(index, matches[0]);
     }
+  } else if (event.key === "Escape") {
+    const index = Number(event.currentTarget.dataset.index);
+    $("suggestions-" + index).style.display = "none";
+  }
+}
+
+function selectItem(index, item) {
+  const quantity = invoiceLines[index]?.quantity || 1;
+
+  invoiceLines[index] = {
+    item,
+    query: item.sku,
+    quantity
+  };
+
+  renderInvoiceRows();
+}
+
+function updateTotal() {
+  const total = invoiceLines.reduce((sum, line) => {
+    if (!line.item) return sum;
+
+    const quantity = Math.max(1, Number(line.quantity) || 1);
+    return sum + (line.item.priceVat * quantity);
+  }, 0);
+
+  $("invoiceTotal").textContent = money(total) + " AED";
+
+  $("createInvoiceBtn").disabled =
+    !items.length || !invoiceLines.some(line => line.item);
+}
 
     function nextInvoiceNumber() {
       let serial = Number(localStorage.getItem(SERIAL_KEY) || "1");
@@ -451,36 +553,50 @@ function findExactBarcode(query) {
       return "INV-" + String(serial).padStart(6, "0");
     }
 
-    function createInvoice() {
-      const lines = invoiceLines.filter(line => line.item).map(line => ({
+   function createInvoice() {
+  const lines = invoiceLines
+    .filter(line => line.item)
+    .map(line => {
+      const quantity = Math.max(1, Number(line.quantity) || 1);
+
+      return {
         sku: line.item.sku,
         name: line.item.name,
         retail: line.item.retail,
         vat: line.item.vat,
-        priceVat: line.item.priceVat
-      }));
-      if (!lines.length) return;
-
-      const invoice = {
-        number: nextInvoiceNumber(),
-        createdAt: new Date().toISOString(),
-        lines,
-        total: lines.reduce((sum, line) => sum + line.priceVat, 0)
+        priceVat: line.item.priceVat,
+        quantity: quantity,
+        retailTotal: line.item.retail * quantity,
+        priceVatTotal: line.item.priceVat * quantity
       };
-      invoices.unshift(invoice);
-      try {
-        saveInvoices();
-      } catch (error) {
-        alert("Could not save this invoice in this browser. Storage may be full or disabled.");
-        console.error(error);
-        return;
-      }
-      invoiceLines = [createBlankLine()];
-      renderInvoiceRows();
-      updateInvoiceCount();
-      renderInvoiceList();
-      showTab("invoices");
-    }
+    });
+
+  if (!lines.length) return;
+
+  const invoice = {
+    number: nextInvoiceNumber(),
+    createdAt: new Date().toISOString(),
+    lines,
+    total: lines.reduce((sum, line) => sum + line.priceVatTotal, 0)
+  };
+
+  invoices.unshift(invoice);
+
+  try {
+    saveInvoices();
+  } catch (error) {
+    invoices.shift();
+    alert("Could not save this invoice in this browser. Storage may be full or disabled.");
+    console.error(error);
+    return;
+  }
+
+  invoiceLines = [createBlankLine()];
+  renderInvoiceRows();
+  updateInvoiceCount();
+  renderInvoiceList();
+  showTab("invoices");
+}
 
     function updateInvoiceCount() {
       $("invoiceCount").textContent = invoices.length ? `(${invoices.length})` : "";
@@ -508,24 +624,36 @@ function findExactBarcode(query) {
       updateInvoiceCount();
     }
 
-    function openInvoice(number) {
-      const invoice = invoices.find(entry => entry.number === number);
-      if (!invoice) return;
-      $("detailTitle").textContent = invoice.number;
-      const date = new Date(invoice.createdAt);
-      $("detailMeta").textContent = date.toLocaleString();
-      $("detailRows").innerHTML = invoice.lines.map(line => `
-        <tr>
-          <td class="data-cell">${escapeHtml(line.sku)}</td>
-          <td class="item-name">${escapeHtml(line.name)}</td>
-          <td class="data-cell">${money(line.retail)}</td>
-          <td class="data-cell">${money(line.vat)}%</td>
-          <td class="data-cell">${money(line.priceVat)}</td>
-        </tr>
-      `).join("");
-      $("detailTotal").textContent = money(invoice.total) + " AED";
-      showTab("detail");
-    }
+   function openInvoice(number) {
+  const invoice = invoices.find(entry => entry.number === number);
+  if (!invoice) return;
+
+  $("detailTitle").textContent = invoice.number;
+
+  const date = new Date(invoice.createdAt);
+  $("detailMeta").textContent = date.toLocaleString();
+
+  $("detailRows").innerHTML = invoice.lines.map(line => {
+    const quantity = Math.max(1, Number(line.quantity) || 1);
+    const retailTotal = line.retailTotal ?? line.retail * quantity;
+    const priceVatTotal = line.priceVatTotal ?? line.priceVat * quantity;
+
+    return `
+      <tr>
+        <td class="data-cell">${escapeHtml(line.sku)}</td>
+        <td class="item-name">${escapeHtml(line.name)}</td>
+        <td class="data-cell">${quantity}</td>
+        <td class="data-cell">${money(retailTotal)}</td>
+        <td class="data-cell">${money(line.vat)}%</td>
+        <td class="data-cell">${money(priceVatTotal)}</td>
+      </tr>
+    `;
+  }).join("");
+
+  $("detailTotal").textContent = money(invoice.total) + " AED";
+
+  showTab("detail");
+}
 
     $("createInvoiceBtn").addEventListener("click", createInvoice);
 
