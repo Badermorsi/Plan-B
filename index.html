@@ -57,6 +57,12 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 .secondary-btn{color:var(--primary);background:#eaf3f0}
 .primary-btn:disabled{opacity:.55;cursor:not-allowed}
 .empty-state{text-align:center;padding:36px 16px;color:var(--muted)}
+
+.dashboard-search{display:flex;align-items:center;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+.dashboard-search input{width:min(330px,100%);padding:9px 11px;border:1px solid #cbd8d2;border-radius:8px;font-size:13px;outline:none}
+.dashboard-search input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(23,107,91,.1)}
+.dashboard-search .primary-btn,.dashboard-search .secondary-btn{padding:9px 14px;font-size:12px}
+
 .invoice-table{min-width:900px}
 .invoice-link{color:var(--primary);font-weight:700;text-decoration:underline;cursor:pointer;background:none;border:0;padding:0;font-size:inherit}
 .detail-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:18px}
@@ -182,44 +188,79 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 </section><section id="invoicesPanel" class="panel active">
 <div class="card">
   <div class="section-heading"><h2>Invoice List</h2><button id="newInvoiceBtn" class="primary-btn" type="button">+ Create Invoice</button></div>
+  <div class="dashboard-search" data-dashboard-search="invoices">
+    <input id="invoicesDashboardSearch" type="search" placeholder="Search invoice no., customer number or salesman" aria-label="Search Invoice List">
+    <button class="primary-btn dashboard-search-btn" type="button" data-search-stage="invoices">Search</button>
+    <button class="secondary-btn dashboard-clear-btn" type="button" data-clear-stage="invoices">Clear Filter</button>
+  </div>
   <div class="table-wrap"><table class="invoice-table"><thead><tr>
-    <th>Invoice No.</th><th>Date</th><th>Customer Name</th><th>Area Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Status</th><th class="action-heading">Actions</th>
+    <th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Area Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Status</th><th class="action-heading">Actions</th>
   </tr></thead><tbody id="invoiceListRows"></tbody></table></div>
   <div id="invoiceEmpty" class="empty-state">No invoices created yet.</div>
 </div></section><section id="pendingPanel" class="panel"><div class="card">
 <div class="section-heading"><h2>Pending</h2><span class="status" id="pendingListStatus"></span></div>
+  <div class="dashboard-search" data-dashboard-search="pending">
+    <input id="pendingDashboardSearch" type="search" placeholder="Search invoice no., customer number or salesman" aria-label="Search Pending">
+    <button class="primary-btn dashboard-search-btn" type="button" data-search-stage="pending">Search</button>
+    <button class="secondary-btn dashboard-clear-btn" type="button" data-clear-stage="pending">Clear Filter</button>
+  </div>
 <div class="table-wrap"><table class="invoice-table"><thead><tr>
-<th>Invoice No.</th><th>Date</th><th>Customer Name</th><th>Area Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Driver</th><th class="action-heading">Actions</th>
+<th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Area Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Driver</th><th class="action-heading">Actions</th>
 </tr></thead><tbody id="pendingRows"></tbody></table></div>
 <div id="pendingEmpty" class="empty-state">No orders in this stage.</div>
 </div></section><section id="partialPanel" class="panel"><div class="card">
 <div class="section-heading"><h2>Partial Preparation</h2><span class="status" id="partialListStatus"></span></div>
+  <div class="dashboard-search" data-dashboard-search="partial">
+    <input id="partialDashboardSearch" type="search" placeholder="Search invoice no., customer number or salesman" aria-label="Search Partial Preparation">
+    <button class="primary-btn dashboard-search-btn" type="button" data-search-stage="partial">Search</button>
+    <button class="secondary-btn dashboard-clear-btn" type="button" data-clear-stage="partial">Clear Filter</button>
+  </div>
 <div class="table-wrap"><table class="invoice-table"><thead><tr>
-<th>Invoice No.</th><th>Date</th><th>Customer Name</th><th>Area Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Driver</th><th class="action-heading">Actions</th>
+<th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Area Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Driver</th><th class="action-heading">Actions</th>
 </tr></thead><tbody id="partialRows"></tbody></table></div>
 <div id="partialEmpty" class="empty-state">No orders requiring partial preparation.</div>
 </div></section><section id="readyPanel" class="panel"><div class="card">
 <div class="section-heading"><h2>Ready for Delivery</h2><span class="status" id="readyListStatus"></span></div>
+  <div class="dashboard-search" data-dashboard-search="ready">
+    <input id="readyDashboardSearch" type="search" placeholder="Search invoice no., customer number or salesman" aria-label="Search Ready for Delivery">
+    <button class="primary-btn dashboard-search-btn" type="button" data-search-stage="ready">Search</button>
+    <button class="secondary-btn dashboard-clear-btn" type="button" data-clear-stage="ready">Clear Filter</button>
+  </div>
 <div class="table-wrap"><table class="invoice-table"><thead><tr>
-<th>Invoice No.</th><th>Date</th><th>Customer Name</th><th>Area Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Driver</th><th class="action-heading">Actions</th>
+<th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Area Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Driver</th><th class="action-heading">Actions</th>
 </tr></thead><tbody id="readyRows"></tbody></table></div>
 <div id="readyEmpty" class="empty-state">No orders in this stage.</div>
 </div></section><section id="underPanel" class="panel"><div class="card">
 <div class="section-heading"><h2>Under Delivery</h2><span class="status" id="underListStatus"></span></div>
+  <div class="dashboard-search" data-dashboard-search="under">
+    <input id="underDashboardSearch" type="search" placeholder="Search invoice no., customer number or salesman" aria-label="Search Under Delivery">
+    <button class="primary-btn dashboard-search-btn" type="button" data-search-stage="under">Search</button>
+    <button class="secondary-btn dashboard-clear-btn" type="button" data-clear-stage="under">Clear Filter</button>
+  </div>
 <div class="table-wrap"><table class="invoice-table"><thead><tr>
-<th>Invoice No.</th><th>Date</th><th>Customer Name</th><th>Area Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Driver</th><th class="action-heading">Actions</th>
+<th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Area Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Driver</th><th class="action-heading">Actions</th>
 </tr></thead><tbody id="underRows"></tbody></table></div>
 <div id="underEmpty" class="empty-state">No orders in this stage.</div>
 </div></section><section id="completedPanel" class="panel"><div class="card">
 <div class="section-heading"><h2>Completed</h2><span class="status" id="completedListStatus"></span></div>
+  <div class="dashboard-search" data-dashboard-search="completed">
+    <input id="completedDashboardSearch" type="search" placeholder="Search invoice no., customer number or salesman" aria-label="Search Completed">
+    <button class="primary-btn dashboard-search-btn" type="button" data-search-stage="completed">Search</button>
+    <button class="secondary-btn dashboard-clear-btn" type="button" data-clear-stage="completed">Clear Filter</button>
+  </div>
 <div class="table-wrap"><table class="invoice-table"><thead><tr>
-<th>Invoice No.</th><th>Date</th><th>Customer Name</th><th>Area Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Driver</th><th class="action-heading">Actions</th>
+<th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Area Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Driver</th><th class="action-heading">Actions</th>
 </tr></thead><tbody id="completedRows"></tbody></table></div>
 <div id="completedEmpty" class="empty-state">No orders in this stage.</div>
 </div></section><section id="cancelledPanel" class="panel"><div class="card">
 <div class="section-heading"><h2>Cancelled</h2><span class="status" id="cancelledListStatus"></span></div>
+  <div class="dashboard-search" data-dashboard-search="cancelled">
+    <input id="cancelledDashboardSearch" type="search" placeholder="Search invoice no., customer number or salesman" aria-label="Search Cancelled">
+    <button class="primary-btn dashboard-search-btn" type="button" data-search-stage="cancelled">Search</button>
+    <button class="secondary-btn dashboard-clear-btn" type="button" data-clear-stage="cancelled">Clear Filter</button>
+  </div>
 <div class="table-wrap"><table class="invoice-table"><thead><tr>
-<th>Invoice No.</th><th>Date</th><th>Customer Name</th><th>Area Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Driver</th><th class="action-heading">Actions</th>
+<th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Area Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Driver</th><th class="action-heading">Actions</th>
 </tr></thead><tbody id="cancelledRows"></tbody></table></div>
 <div id="cancelledEmpty" class="empty-state">No orders in this stage.</div>
 </div></section><section id="preparePanel" class="panel"><div class="card">
@@ -671,21 +712,66 @@ function invoiceRow(invoice,stage,showStatus=false){
   const n=escapeHtml(invoice.number);
   return `<tr>
     <td><button class="invoice-link" type="button" data-invoice="${n}">${n}</button></td>
-    <td>${escapeHtml(formatDate(invoice.createdAt))}</td><td>${escapeHtml(invoice.customerName||"—")}</td>
+    <td>${escapeHtml(formatDate(invoice.createdAt))}</td><td>${escapeHtml(invoice.salesman||"—")}</td>
     <td>${escapeHtml(invoice.areaName||"—")}</td><td>${escapeHtml(invoice.customerNumber||"—")}</td><td>${(invoice.lines||[]).length}</td><td>${money(invoice.total)} AED</td>
     ${showStatus?`<td><span class="status-pill ${statusClass(invoice.status)}">${statusLabel(invoice.status)}</span></td>`:`<td>${escapeHtml(invoice.driverName||"—")}</td>`}
     <td>${actionButtons(invoice,stage)}</td></tr>`;
 }
+
+function dashboardSearchMatch(invoice, query){
+  const q=String(query||"").trim().toLowerCase();
+  if(!q)return true;
+  const invoiceNo=String(invoice.number||"").toLowerCase();
+  const invoiceDigits=invoiceNo.replace(/\D/g,"");
+  const queryDigits=q.replace(/\D/g,"");
+  const customerNo=String(invoice.customerNumber||"").toLowerCase();
+  const salesman=String(invoice.salesman||"").toLowerCase();
+  return invoiceNo.includes(q) ||
+    (queryDigits.length>0 && invoiceDigits.includes(queryDigits)) ||
+    customerNo.includes(q) || salesman.includes(q);
+}
+function filteredDashboardInvoices(list, stage){
+  const input=$(stage+"DashboardSearch");
+  const query=input?input.value:"";
+  return list.filter(invoice=>dashboardSearchMatch(invoice,query));
+}
+function applyDashboardSearch(stage){
+  if(stage==="invoices")renderInvoiceList();
+  else renderStatusList(stage);
+}
+function clearDashboardSearch(stage){
+  const input=$(stage+"DashboardSearch");
+  if(input)input.value="";
+  applyDashboardSearch(stage);
+}
+document.querySelectorAll("[data-search-stage]").forEach(button=>{
+  button.addEventListener("click",()=>applyDashboardSearch(button.dataset.searchStage));
+});
+document.querySelectorAll(".dashboard-search input").forEach(input=>{
+  input.addEventListener("keydown",event=>{
+    if(event.key==="Enter"){
+      event.preventDefault();
+      const stage=input.closest("[data-dashboard-search]").dataset.dashboardSearch;
+      applyDashboardSearch(stage);
+    }
+  });
+});
+document.querySelectorAll("[data-clear-stage]").forEach(button=>{
+  button.addEventListener("click",()=>clearDashboardSearch(button.dataset.clearStage));
+});
+
 function renderInvoiceList(){
   const tbody=$("invoiceListRows");tbody.innerHTML="";
-  $("invoiceEmpty").style.display=invoices.length?"none":"block";
-  tbody.innerHTML=invoices.map(invoice=>invoiceRow(invoice,"all",true)).join("");
+  const visible=filteredDashboardInvoices(invoices,"invoices");
+  tbody.innerHTML=visible.map(invoice=>invoiceRow(invoice,"all",true)).join("");
+  $("invoiceEmpty").style.display=visible.length?"none":"block";
   bindWorkflowActions(tbody);updateInvoiceCount();updateWorkflowCounts();
 }
 function renderStatusList(stage){
   const map={pending:"pending",partial:"partial",ready:"ready",under:"under",completed:"completed",cancelled:"cancelled"};
   const rows=$(map[stage]+"Rows");if(!rows)return;
-  const list=invoices.filter(invoice=>(invoice.status||"pending")===stage);
+  const stageInvoices=invoices.filter(invoice=>(invoice.status||"pending")===stage);
+  const list=filteredDashboardInvoices(stageInvoices,stage);
   rows.innerHTML=list.map(invoice=>invoiceRow(invoice,stage,false)).join("");
   $(map[stage]+"Empty").style.display=list.length?"none":"block";
   $(map[stage]+"ListStatus").textContent=list.length+" order"+(list.length===1?"":"s");
@@ -1011,7 +1097,7 @@ function openInvoice(number){
     "Building No.: "+escapeHtml(invoice.buildingNumber||"—"),
     "Payment Method: "+escapeHtml(invoice.paymentMethod||"—"),
     "Salesman: "+escapeHtml(invoice.salesman||"—"),
-    "Order Status: "+escapeHtml(statusLabel(invoice.status||"pending")),
+    "Order Status: <strong>"+escapeHtml(statusLabel(invoice.status||"pending"))+"</strong>",
     "Driver Name: "+escapeHtml(invoice.driverName||"—"),
     "Notes: "+escapeHtml(invoice.notes||"—"),
     location
