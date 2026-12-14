@@ -73,8 +73,20 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 .row-actions{display:flex;gap:7px;align-items:center}
 .icon-btn{width:34px;height:34px;border:0;border-radius:8px;cursor:pointer;font-size:17px;display:inline-grid;place-items:center}
 .edit-btn{background:#eaf3f0;color:var(--primary)}
+.order-text-btn{background:#fff7e8;color:#8a5700}
 .delete-btn{background:#fff0ef;color:var(--danger)}
 .print-btn{background:#edf2ff;color:#294c9b}
+
+.modal-backdrop{position:fixed;inset:0;z-index:100000;background:rgba(15,30,25,.48);display:flex;align-items:center;justify-content:center;padding:18px}
+.order-text-modal{width:min(520px,100%);background:#fff;border-radius:14px;padding:20px;box-shadow:0 18px 55px rgba(0,0,0,.24)}
+.modal-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.modal-heading h2{font-size:18px}
+.modal-close{border:0;background:#f1f4f2;border-radius:8px;width:34px;height:34px;font-size:24px;cursor:pointer;color:#34443e}
+.modal-hint{font-size:13px;color:var(--muted);margin:10px 0}
+#orderTextContent{width:100%;resize:vertical;min-height:220px;padding:12px;border:1px solid #cbd8d2;border-radius:9px;font:14px/1.6 Arial,Helvetica,sans-serif;color:#17221e;white-space:pre-wrap}
+.modal-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:12px}
+.copy-status{min-height:18px;margin-top:8px;text-align:right;font-size:12px;color:var(--primary);font-weight:700}
+
 .icon-btn:hover{filter:brightness(.95)}
 .action-heading{white-space:nowrap}
 @media(max-width:1100px){.customer-grid{grid-template-columns:repeat(3,minmax(140px,1fr))}}
@@ -187,6 +199,23 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 </div>
 </section>
 </main>
+</div>
+
+
+<div id="orderTextModal" class="modal-backdrop" style="display:none" role="dialog" aria-modal="true" aria-labelledby="orderTextTitle">
+  <div class="order-text-modal">
+    <div class="modal-heading">
+      <h2 id="orderTextTitle">Order text for driver</h2>
+      <button id="closeOrderText" class="modal-close" type="button" aria-label="Close">×</button>
+    </div>
+    <p class="modal-hint">Copy the complete text below and paste it into WhatsApp.</p>
+    <textarea id="orderTextContent" readonly rows="12" aria-label="Order text"></textarea>
+    <div class="modal-actions">
+      <button id="copyOrderText" class="primary-btn" type="button">Copy all text</button>
+      <button id="closeOrderTextBottom" class="secondary-btn" type="button">Close</button>
+    </div>
+    <div id="copyOrderStatus" class="copy-status" aria-live="polite"></div>
+  </div>
 </div>
 
 <script>
@@ -539,9 +568,10 @@ function renderInvoiceList(){
       <td>${invoice.lines.length}</td>
       <td>${money(invoice.total)} AED</td>
       <td><div class="row-actions">
-        <button class="icon-btn print-btn" type="button" title="Print invoice" aria-label="Print invoice" data-print="${escapeHtml(invoice.number)}">🖨</button>
-        <button class="icon-btn edit-btn" type="button" title="Edit invoice" aria-label="Edit invoice" data-edit="${escapeHtml(invoice.number)}">✎</button>
-        <button class="icon-btn delete-btn" type="button" title="Delete invoice" aria-label="Delete invoice" data-delete="${escapeHtml(invoice.number)}">✕</button>
+        <button class="icon-btn edit-btn" type="button" title="Edit" aria-label="Edit invoice" data-edit="${escapeHtml(invoice.number)}">✎</button>
+        <button class="icon-btn order-text-btn" type="button" title="Order text" aria-label="Order text for WhatsApp" data-order-text="${escapeHtml(invoice.number)}">📝</button>
+        <button class="icon-btn print-btn" type="button" title="Print" aria-label="Print invoice" data-print="${escapeHtml(invoice.number)}">⎙</button>
+        <button class="icon-btn delete-btn" type="button" title="Cancel" aria-label="Cancel invoice" data-delete="${escapeHtml(invoice.number)}">✕</button>
       </div></td>`;
     tbody.appendChild(tr);
   });
@@ -549,6 +579,7 @@ function renderInvoiceList(){
   tbody.querySelectorAll("[data-edit]").forEach(button=>button.addEventListener("click",()=>editInvoice(button.dataset.edit)));
   tbody.querySelectorAll("[data-delete]").forEach(button=>button.addEventListener("click",()=>deleteInvoice(button.dataset.delete)));
   tbody.querySelectorAll("[data-print]").forEach(button=>button.addEventListener("click",()=>printInvoice(button.dataset.print)));
+  tbody.querySelectorAll("[data-order-text]").forEach(button=>button.addEventListener("click",()=>showOrderText(button.dataset.orderText)));
   $("invoiceListStatus").textContent=`${invoices.length} saved invoice${invoices.length===1?"":"s"}`;
   updateInvoiceCount();
 }
@@ -588,6 +619,59 @@ function deleteInvoice(number){
   try{saveInvoices();}catch(error){invoices=old;alert("Could not delete invoice. Please check browser storage.");console.error(error);return;}
   renderInvoiceList();alert("Invoice "+number+" deleted.");
 }
+
+
+function buildOrderText(invoice){
+  const lines = [
+    "Invoice No.: " + (invoice.number || "—"),
+    "Date: " + formatDate(invoice.createdAt),
+    "Payment: " + (invoice.paymentMethod || "—"),
+    "Customer Name: " + (invoice.customerName || "—"),
+    "Customer Number: " + (invoice.customerNumber || "—"),
+    "Location: " + (invoice.locationLink || "—"),
+    "Building No.: " + (invoice.buildingNumber || "—")
+  ];
+  if(invoice.notes && String(invoice.notes).trim()){
+    lines.push("Notes: *" + String(invoice.notes).trim() + "*");
+  }
+  return lines.join("\n");
+}
+
+function showOrderText(number){
+  const invoice=invoices.find(entry=>entry.number===number);
+  if(!invoice)return;
+  $("orderTextContent").value=buildOrderText(invoice);
+  $("copyOrderStatus").textContent="";
+  $("orderTextModal").style.display="flex";
+  $("orderTextContent").focus();
+  $("orderTextContent").select();
+}
+
+function closeOrderTextModal(){
+  $("orderTextModal").style.display="none";
+}
+$("closeOrderText").addEventListener("click",closeOrderTextModal);
+$("closeOrderTextBottom").addEventListener("click",closeOrderTextModal);
+$("orderTextModal").addEventListener("click",event=>{
+  if(event.target===$("orderTextModal"))closeOrderTextModal();
+});
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape" && $("orderTextModal").style.display==="flex")closeOrderTextModal();
+});
+$("copyOrderText").addEventListener("click",async()=>{
+  const field=$("orderTextContent");
+  field.focus();
+  field.select();
+  try{
+    await navigator.clipboard.writeText(field.value);
+    $("copyOrderStatus").textContent="Copied! Paste it into WhatsApp.";
+  }catch(error){
+    const copied=document.execCommand("copy");
+    $("copyOrderStatus").textContent=copied
+      ?"Copied! Paste it into WhatsApp."
+      :"Text selected. Press Ctrl+C to copy.";
+  }
+});
 
 function printInvoice(number){
   const invoice=invoices.find(entry=>entry.number===number);
