@@ -13,7 +13,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif}
 .app{width:100%;max-width:none;margin:0;padding:24px}
-header{margin-bottom:22px}
+header{margin-bottom:22px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
 .brand-line{display:flex;align-items:center;gap:12px}
 .brand-mark{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:white;background:var(--primary);font-size:22px;font-weight:700}
 h1{font-size:25px;margin:0}
@@ -116,6 +116,7 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 @media(max-width:1100px){.customer-grid{grid-template-columns:repeat(3,minmax(140px,1fr))}}
 @media(max-width:700px){
   .app{padding:14px}.card{padding:13px}h1{font-size:20px}
+  header{align-items:center}.header-reset-btn{width:100%}
   .subtitle{margin-left:0}.section-heading{align-items:flex-start;flex-direction:column}
   .total-row{gap:12px}.total-amount{font-size:21px}
   .customer-grid{grid-template-columns:1fr}
@@ -126,8 +127,11 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 <body>
 <div class="app">
 <header>
-  <div class="brand-line"><div class="brand-mark">P</div><h1>Pharmacy Sales – Plan B</h1></div>
-  <p class="subtitle">Backup invoice system · APG Master item database</p>
+  <div>
+    <div class="brand-line"><div class="brand-mark">P</div><h1>Pharmacy Sales – Plan B</h1></div>
+    <p class="subtitle">Backup invoice system · APG Master item database</p>
+  </div>
+  <button id="openResetInvoices" class="danger-btn primary-btn header-reset-btn" type="button">Reset All Invoices</button>
 </header>
 
 <nav class="tabs" aria-label="Order workflow tabs">
@@ -197,7 +201,7 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 </div>
 </section><section id="invoicesPanel" class="panel active">
 <div class="card">
-  <div class="section-heading"><h2>Invoice List</h2><div style="display:flex;gap:9px;flex-wrap:wrap"><button id="openResetInvoices" class="danger-btn primary-btn" type="button">Reset All Invoices</button><button id="newInvoiceBtn" class="primary-btn" type="button">+ Create Invoice</button></div></div>
+  <div class="section-heading"><h2>Invoice List</h2><button id="newInvoiceBtn" class="primary-btn" type="button">+ Create Invoice</button></div>
   <div class="dashboard-search" data-dashboard-search="invoices">
     <input id="invoicesDashboardSearch" type="search" placeholder="Search invoice no." aria-label="Search Invoice List">
     <button class="primary-btn dashboard-search-btn" type="button" data-search-stage="invoices">Search</button>
@@ -835,7 +839,7 @@ document.querySelectorAll("[data-clear-stage]").forEach(button=>{
 });
 
 function installColumnFilters(){
-  document.querySelectorAll(".invoice-table").forEach(table=>{
+  document.querySelectorAll(".invoice-table").forEach((table,tableIndex)=>{
     const head=table.tHead?.rows[0];if(!head||table.tHead.querySelector(".column-filter-row"))return;
     const row=document.createElement("tr");row.className="column-filter-row";
     Array.from(head.cells).forEach((cell,index)=>{
@@ -848,7 +852,12 @@ function installColumnFilters(){
         th.innerHTML="&nbsp;";
       }else{
         const input=document.createElement("input");input.type="search";input.className="column-filter";
+        input.value="";input.defaultValue="";
+        input.setAttribute("autocomplete","off");
+        input.setAttribute("autocorrect","off");
+        input.setAttribute("spellcheck","false");
         input.setAttribute("aria-label",cell.textContent.trim());
+        input.name="column-search-"+tableIndex+"-"+index;
         input.dataset.column=String(index);
         input.addEventListener("keydown",event=>{
           if(event.key==="Enter"){event.preventDefault();applyTableColumnFilters(table);}
@@ -1243,6 +1252,7 @@ window.addEventListener("resize",()=>{
 
 invoiceLines=[createBlankLine()];
 installColumnFilters();
+document.querySelectorAll(".column-filter").forEach(input=>{input.value="";input.defaultValue="";});
 renderInvoiceRows();
 updateInvoiceCount();
 updateWorkflowCounts();
