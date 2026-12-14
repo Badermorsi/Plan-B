@@ -63,6 +63,8 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 .primary-btn{color:white;background:var(--primary)}
 .primary-btn:hover{background:var(--primary-dark)}
 .secondary-btn{color:var(--primary);background:#eaf3f0}
+.danger-btn{color:#fff;background:#b42318}.danger-btn:hover{background:#8f1d15}
+.reset-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:16px}
 .primary-btn:disabled{opacity:.55;cursor:not-allowed}
 .empty-state{text-align:center;padding:36px 16px;color:var(--muted)}
 
@@ -195,7 +197,7 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 </div>
 </section><section id="invoicesPanel" class="panel active">
 <div class="card">
-  <div class="section-heading"><h2>Invoice List</h2><button id="newInvoiceBtn" class="primary-btn" type="button">+ Create Invoice</button></div>
+  <div class="section-heading"><h2>Invoice List</h2><div style="display:flex;gap:9px;flex-wrap:wrap"><button id="openResetInvoices" class="danger-btn primary-btn" type="button">Reset All Invoices</button><button id="newInvoiceBtn" class="primary-btn" type="button">+ Create Invoice</button></div></div>
   <div class="dashboard-search" data-dashboard-search="invoices">
     <input id="invoicesDashboardSearch" type="search" placeholder="Search invoice no." aria-label="Search Invoice List">
     <button class="primary-btn dashboard-search-btn" type="button" data-search-stage="invoices">Search</button>
@@ -295,6 +297,22 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 </div></section></main>
 </div>
 
+<div id="resetInvoicesModal" class="modal-backdrop" style="display:none" role="dialog" aria-modal="true" aria-labelledby="resetInvoicesTitle">
+  <div class="order-text-modal">
+    <div class="modal-heading">
+      <h2 id="resetInvoicesTitle">Reset All Invoices</h2>
+      <button id="closeResetInvoices" class="modal-close" type="button" aria-label="Close">×</button>
+    </div>
+    <p class="modal-hint" style="color:#b42318;font-weight:700">Warning: This permanently deletes every saved invoice and all its workflow/delivery details from this browser.</p>
+    <p class="modal-hint">Enter the reset password to continue. The next invoice number will restart at <strong>0001</strong>. Your APG Master item database will not be deleted.</p>
+    <div class="field"><label for="resetInvoicesPassword">Reset Password</label><input id="resetInvoicesPassword" type="password" autocomplete="current-password" placeholder="Enter reset password" style="width:100%;padding:11px;border:1px solid #cbd8d2;border-radius:8px;font-size:14px"></div>
+    <div id="resetInvoicesError" class="copy-status" style="color:#b42318;text-align:left" aria-live="polite"></div>
+    <div class="reset-actions">
+      <button id="cancelResetInvoices" class="secondary-btn" type="button">Cancel</button>
+      <button id="confirmResetInvoices" class="primary-btn danger-btn" type="button">Reset Invoices</button>
+    </div>
+  </div>
+</div>
 
 <div id="orderTextModal" class="modal-backdrop" style="display:none" role="dialog" aria-modal="true" aria-labelledby="orderTextTitle">
   <div class="order-text-modal">
@@ -322,6 +340,7 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 const DATABASE_URL="./APG%20Master.json";
 const INVOICES_KEY="pharmacyPlanB_invoices_v1";
 const SERIAL_KEY="pharmacyPlanB_nextInvoiceSerial_v1";
+const RESET_PASSWORD="221098";
 
 let items=[];
 let invoiceLines=[];
@@ -393,6 +412,52 @@ document.querySelectorAll(".tab").forEach(button=>button.addEventListener("click
 $("backToInvoices").addEventListener("click",()=>showTab("invoices"));
 $("newInvoiceBtn").addEventListener("click",()=>{
   resetInvoiceForm();$("createInvoiceLanding").style.display="none";$("invoiceEditorCard").style.display="block";showTab("create");
+});
+
+function openResetInvoicesModal(){
+  $("resetInvoicesPassword").value="";
+  $("resetInvoicesError").textContent="";
+  $("resetInvoicesModal").style.display="flex";
+  $("resetInvoicesPassword").focus();
+}
+function closeResetInvoicesModal(){
+  $("resetInvoicesModal").style.display="none";
+  $("resetInvoicesPassword").value="";
+  $("resetInvoicesError").textContent="";
+}
+$("openResetInvoices").addEventListener("click",openResetInvoicesModal);
+$("closeResetInvoices").addEventListener("click",closeResetInvoicesModal);
+$("cancelResetInvoices").addEventListener("click",closeResetInvoicesModal);
+$("resetInvoicesModal").addEventListener("click",event=>{if(event.target===$("resetInvoicesModal"))closeResetInvoicesModal();});
+$("resetInvoicesPassword").addEventListener("keydown",event=>{if(event.key==="Enter")$("confirmResetInvoices").click();});
+$("confirmResetInvoices").addEventListener("click",()=>{
+  if($("resetInvoicesPassword").value!==RESET_PASSWORD){
+    $("resetInvoicesError").textContent="Incorrect password. No invoices were deleted.";
+    $("resetInvoicesPassword").select();
+    return;
+  }
+  try{
+    // Remove every saved invoice and restart the invoice serial at 0001.
+    localStorage.removeItem(INVOICES_KEY);
+    localStorage.setItem(SERIAL_KEY,"1");
+    invoices=[];
+    editingInvoiceNumber=null;
+    editingInvoiceOriginal=null;
+    preparingInvoiceNumber=null;
+    prepareRows=[];
+    orderTextInvoiceNumber=null;
+    $("orderTextModal").style.display="none";
+    document.querySelectorAll(".dashboard-search input,.column-filter").forEach(input=>input.value="");
+    resetInvoiceForm();
+    renderInvoiceList();
+    ["pending","partial","ready","under","completed","cancelled"].forEach(renderStatusList);
+    closeResetInvoicesModal();
+    showTab("invoices");
+    alert("All invoices have been deleted. Your next invoice will be INV-0001.");
+  }catch(error){
+    console.error(error);
+    $("resetInvoicesError").textContent="Reset failed. Browser storage may be unavailable. No success was reported.";
+  }
 });
 $("backFromPrepare").addEventListener("click",()=>showTab("pending"));
 $("backFromComplete").addEventListener("click",()=>showTab("under"));
