@@ -134,15 +134,45 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
   <button id="openResetInvoices" class="danger-btn primary-btn header-reset-btn" type="button">Reset All Invoices</button>
 </header>
 
-<nav class="tabs" aria-label="Order workflow tabs">
-  <button class="tab active" data-tab="invoices">Invoice List <span id="invoiceCount"></span></button>
-  <button class="tab" data-tab="pending">Pending <span id="pendingCount"></span></button>
-  <button class="tab" data-tab="partial">Partial Preparation <span id="partialCount"></span></button>
-  <button class="tab" data-tab="ready">Ready for Delivery <span id="readyCount"></span></button>
-  <button class="tab" data-tab="under">Under Delivery <span id="underCount"></span></button>
-  <button class="tab" data-tab="completed">Completed <span id="completedCount"></span></button>
-  <button class="tab" data-tab="cancelled">Cancelled <span id="cancelledCount"></span></button>
+
+<nav class="tabs workflow-dashboard" aria-label="Order workflow">
+  <button class="tab active" data-tab="invoices">
+    <span class="tab-icon">📋</span>
+    <span class="tab-info"><strong>Invoice List</strong><small>All invoices</small></span>
+    <span id="invoiceCount" class="tab-count"></span>
+  </button>
+  <button class="tab" data-tab="pending">
+    <span class="tab-icon">⏳</span>
+    <span class="tab-info"><strong>Pending</strong><small>Awaiting preparation</small></span>
+    <span id="pendingCount" class="tab-count"></span>
+  </button>
+  <button class="tab" data-tab="partial">
+    <span class="tab-icon">📦</span>
+    <span class="tab-info"><strong>Partial Preparation</strong><small>Being prepared</small></span>
+    <span id="partialCount" class="tab-count"></span>
+  </button>
+  <button class="tab" data-tab="ready">
+    <span class="tab-icon">✅</span>
+    <span class="tab-info"><strong>Ready for Delivery</strong><small>Ready to dispatch</small></span>
+    <span id="readyCount" class="tab-count"></span>
+  </button>
+  <button class="tab" data-tab="under">
+    <span class="tab-icon">🚚</span>
+    <span class="tab-info"><strong>Under Delivery</strong><small>Out for delivery</small></span>
+    <span id="underCount" class="tab-count"></span>
+  </button>
+  <button class="tab" data-tab="completed">
+    <span class="tab-icon">✓</span>
+    <span class="tab-info"><strong>Completed</strong><small>Successfully delivered</small></span>
+    <span id="completedCount" class="tab-count"></span>
+  </button>
+  <button class="tab" data-tab="cancelled">
+    <span class="tab-icon">✕</span>
+    <span class="tab-info"><strong>Cancelled</strong><small>Cancelled orders</small></span>
+    <span id="cancelledCount" class="tab-count"></span>
+  </button>
 </nav>
+
 
 <main><section id="createPanel" class="panel">
 <div id="createInvoiceLanding" class="card" style="min-height:58vh;display:flex;align-items:center;justify-content:center;text-align:center">
@@ -1175,6 +1205,645 @@ td{font-size:10px;font-weight:700;color:#000;padding:5px 1px;vertical-align:top;
 .location{margin-top:7px;text-align:center;font-size:9px}
 .thanks{text-align:center;margin-top:12px;font-size:10px}
 @media print{body{width:74mm}.receipt{padding:0}a{color:#111;text-decoration:none}}
+
+
+/* ==========================================
+   PHARMACY SALES PLAN B - PREMIUM REDESIGN
+========================================== */
+
+:root {
+  --primary:#176b5b;
+  --primary-dark:#104d42;
+  --bg:#f3f6f5;
+  --surface:#ffffff;
+  --text:#192d27;
+  --muted:#788781;
+  --border:#e5ebe8;
+  --shadow:0 5px 22px rgba(25,55,46,.055);
+}
+
+body {
+  background:
+    radial-gradient(circle at 10% 0%,#e5f0eb 0,transparent 30%),
+    #f4f7f6;
+  color:var(--text);
+  font-family:Inter,"Segoe UI",Arial,sans-serif;
+  letter-spacing:-.15px;
+}
+
+.app {
+  max-width:1800px;
+  margin:0 auto;
+  padding:30px 34px;
+}
+
+/* HEADER */
+
+header {
+  align-items:center;
+  padding:23px 26px;
+  background:linear-gradient(120deg,#123e35,#176b5b);
+  border-radius:17px;
+  margin-bottom:27px;
+  box-shadow:0 10px 28px rgba(16,80,68,.15);
+  color:white;
+}
+
+.brand-line {
+  gap:14px;
+}
+
+.brand-mark {
+  width:48px;
+  height:48px;
+  border-radius:14px;
+  background:rgba(255,255,255,.15);
+  border:1px solid rgba(255,255,255,.2);
+  color:white;
+}
+
+h1 {
+  font-size:25px;
+  font-weight:750;
+  letter-spacing:-.6px;
+  color:white;
+}
+
+.subtitle {
+  margin:6px 0 0 62px;
+  color:#c3ded5;
+  font-size:13px;
+  letter-spacing:.1px;
+}
+
+.header-reset-btn {
+  border:1px solid rgba(255,255,255,.25);
+  background:#b52c2c;
+  border-radius:10px;
+  padding:12px 19px;
+  color:white;
+  box-shadow:0 3px 10px rgba(0,0,0,.12);
+}
+
+.header-reset-btn:hover {
+  background:#962020;
+}
+
+/* WORKFLOW WIDGETS */
+
+.tabs.workflow-dashboard {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:13px;
+  border:0;
+  margin:0 0 25px;
+  padding:0;
+  overflow:visible;
+}
+
+.workflow-dashboard .tab {
+  position:relative;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  width:100%;
+  min-width:0;
+  min-height:83px;
+  margin:0;
+  padding:15px 15px;
+  text-align:left;
+  background:#fff;
+  border:1px solid #e6ece9;
+  border-radius:13px;
+  color:var(--text);
+  border-bottom:1px solid #e6ece9;
+  box-shadow:0 3px 12px rgba(25,55,46,.035);
+  transition:all .2s ease;
+}
+
+.workflow-dashboard .tab:hover {
+  transform:translateY(-3px);
+  border-color:#a8cbbd;
+  box-shadow:0 8px 20px rgba(25,55,46,.09);
+  background:#fff;
+}
+
+.workflow-dashboard .tab.active {
+  background:#edf6f2;
+  border:1px solid #9bc6b4;
+  border-bottom:1px solid #9bc6b4;
+  box-shadow:0 4px 15px rgba(23,107,91,.08);
+  color:#125b4b;
+}
+
+.workflow-dashboard .tab.active::after {
+  content:"";
+  position:absolute;
+  left:0;
+  top:15px;
+  bottom:15px;
+  width:4px;
+  border-radius:0 5px 5px 0;
+  background:var(--primary);
+}
+
+.tab-icon {
+  width:43px;
+  height:43px;
+  flex:0 0 43px;
+  display:grid;
+  place-items:center;
+  border-radius:12px;
+  background:#eff5f2;
+  font-size:20px;
+}
+
+.workflow-dashboard .tab.active .tab-icon {
+  background:#d9ebe3;
+}
+
+.tab-info {
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  min-width:0;
+  flex:1;
+}
+
+.tab-info strong {
+  font-size:13px;
+  font-weight:750;
+  white-space:normal;
+  line-height:1.25;
+}
+
+.tab-info small {
+  color:#89968f;
+  font-size:10px;
+  font-weight:500;
+  line-height:1.3;
+}
+
+.tab-count {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:25px;
+  height:25px;
+  padding:0 7px;
+  border-radius:8px;
+  background:#edf2ef;
+  color:#385e50;
+  font-size:11px;
+  font-weight:800;
+  white-space:nowrap;
+}
+
+.workflow-dashboard .tab.active .tab-count {
+  background:#d4e9df;
+  color:#155c49;
+}
+
+/* MAIN CONTENT CARDS */
+
+.card {
+  background:#fff;
+  border:1px solid #e5ebe8;
+  border-radius:16px;
+  box-shadow:var(--shadow);
+  padding:25px;
+}
+
+.section-heading {
+  margin-bottom:22px;
+  align-items:center;
+}
+
+h2 {
+  color:#1b342b;
+  font-size:20px;
+  font-weight:750;
+  letter-spacing:-.4px;
+}
+
+h3 {
+  color:#244438;
+}
+
+.panel {
+  animation:panelEnter .22s ease;
+}
+
+@keyframes panelEnter {
+  from {opacity:.5;transform:translateY(5px)}
+  to {opacity:1;transform:translateY(0)}
+}
+
+/* TABLE DESIGN */
+
+.table-wrap {
+  border:1px solid #e9eeeb;
+  border-radius:11px;
+  background:white;
+  scrollbar-width:thin;
+  scrollbar-color:#b9c9c1 #f3f6f4;
+}
+
+table {
+  border-collapse:separate;
+  border-spacing:0;
+}
+
+th {
+  background:#f2f6f4;
+  color:#52675d;
+  font-size:11px;
+  font-weight:750;
+  letter-spacing:.045em;
+  padding:14px 12px;
+  border-bottom:1px solid #e3ebe6;
+}
+
+td {
+  padding:13px 12px;
+  border-bottom:1px solid #eef2ef;
+  font-size:13px;
+  color:#34473e;
+}
+
+tbody tr:last-child td {
+  border-bottom:0;
+}
+
+tbody tr:hover {
+  background:#f7faf8;
+}
+
+.invoice-table th,
+.invoice-table td {
+  white-space:nowrap;
+}
+
+.invoice-link {
+  color:#176b5b;
+  font-weight:750;
+  text-decoration:none;
+}
+
+.invoice-link:hover {
+  text-decoration:underline;
+}
+
+/* SEARCH FIELDS */
+
+.search-input,
+.dashboard-search input,
+.field input,
+.field select,
+.prepare-scan {
+  border:1px solid #dce5e0;
+  border-radius:9px;
+  background:#fff;
+  color:#263a31;
+  transition:border .2s,box-shadow .2s;
+}
+
+.search-input:focus,
+.dashboard-search input:focus,
+.field input:focus,
+.field select:focus,
+.prepare-scan:focus {
+  outline:none;
+  border-color:#65a48c;
+  box-shadow:0 0 0 3px rgba(23,107,91,.09);
+}
+
+.dashboard-search {
+  margin-bottom:18px;
+  gap:9px;
+}
+
+.dashboard-search input {
+  min-height:39px;
+  padding:10px 13px;
+}
+
+.column-filter {
+  border:1px solid #dce5e0;
+  border-radius:5px;
+  background:#fff;
+}
+
+/* CUSTOMER SECTION */
+
+.customer-section {
+  background:#f7faf8;
+  border:1px solid #e5ece8;
+  border-radius:13px;
+  padding:21px;
+  margin-bottom:24px;
+}
+
+.customer-section h3 {
+  font-size:15px;
+  margin-bottom:19px;
+  font-weight:750;
+}
+
+.customer-grid {
+  gap:17px;
+}
+
+.field label {
+  color:#52665d;
+  font-size:12px;
+  font-weight:700;
+}
+
+.field input,
+.field select {
+  min-height:42px;
+  padding:11px 12px;
+}
+
+/* BUTTONS */
+
+.primary-btn,
+.secondary-btn {
+  border-radius:9px;
+  padding:11px 18px;
+  font-weight:700;
+  transition:all .18s ease;
+}
+
+.primary-btn {
+  background:var(--primary);
+  box-shadow:0 3px 9px rgba(23,107,91,.12);
+}
+
+.primary-btn:hover {
+  background:var(--primary-dark);
+  transform:translateY(-1px);
+}
+
+.secondary-btn {
+  background:#edf4f0;
+  color:#176b5b;
+}
+
+.secondary-btn:hover {
+  background:#dcece4;
+}
+
+.danger-btn {
+  background:#b42318;
+}
+
+.icon-btn {
+  border-radius:9px;
+  transition:all .18s ease;
+}
+
+.icon-btn:hover {
+  transform:translateY(-2px);
+  filter:brightness(.95);
+}
+
+.add-btn {
+  box-shadow:0 3px 8px rgba(23,107,91,.15);
+}
+
+.remove-row-btn {
+  box-shadow:0 3px 8px rgba(180,35,24,.1);
+}
+
+/* STATUS LABELS */
+
+.status-pill {
+  padding:6px 11px;
+  border-radius:7px;
+  font-size:10px;
+  letter-spacing:.015em;
+}
+
+.status-pending {
+  background:#fff0ed;
+  color:#b43a2f;
+}
+
+.status-partial {
+  background:#fff2dd;
+  color:#946000;
+}
+
+.status-ready {
+  background:#eaf2ff;
+  color:#315d9d;
+}
+
+.status-under {
+  background:#f0eaff;
+  color:#6943a1;
+}
+
+.status-completed {
+  background:#e3f5e9;
+  color:#187344;
+}
+
+.status-cancelled {
+  background:#fce9e9;
+  color:#b42318;
+}
+
+/* INVOICE TOTAL */
+
+.total-row {
+  padding:22px 10px 8px;
+}
+
+.total-label {
+  color:#65766e;
+  font-size:14px;
+}
+
+.total-amount {
+  color:#176b5b;
+  font-size:27px;
+  font-weight:800;
+}
+
+/* DETAIL PAGES */
+
+.detail-status-box {
+  background:#f5f9f6;
+  border:1px solid #e2ebe5;
+  border-radius:12px;
+}
+
+.detail-head {
+  margin-bottom:23px;
+}
+
+.detail-meta {
+  color:#75847d;
+  line-height:1.9;
+}
+
+/* EMPTY STATES */
+
+.empty-state {
+  padding:48px 15px;
+  color:#89968f;
+  font-size:14px;
+}
+
+/* MODALS */
+
+.modal-backdrop {
+  backdrop-filter:blur(5px);
+  background:rgba(13,34,27,.55);
+}
+
+.order-text-modal {
+  border:1px solid #e4ece7;
+  border-radius:17px;
+  padding:25px;
+  box-shadow:0 20px 65px rgba(0,0,0,.2);
+}
+
+.modal-heading h2 {
+  font-size:19px;
+}
+
+.modal-close {
+  border-radius:9px;
+}
+
+/* PREPARATION */
+
+.prepare-summary {
+  border-radius:11px;
+}
+
+.prepared-row {
+  background:#eff9f2;
+}
+
+.prepare-x {
+  border-radius:7px;
+}
+
+.prepared-check {
+  color:#176b5b;
+}
+
+/* CREATE INVOICE LANDING */
+
+#createInvoiceLanding {
+  border-radius:16px;
+  background:
+    radial-gradient(circle at 50% 30%,#e5f2eb,transparent 55%),
+    #fff;
+}
+
+#createInvoiceLanding h2 {
+  font-size:27px;
+}
+
+/* RESPONSIVE */
+
+@media(max-width:1150px) {
+  .tabs.workflow-dashboard {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+
+  .customer-grid {
+    grid-template-columns:repeat(2,minmax(140px,1fr));
+  }
+}
+
+@media(max-width:750px) {
+  .app {
+    padding:14px;
+  }
+
+  header {
+    padding:17px;
+    border-radius:13px;
+  }
+
+  h1 {
+    font-size:19px;
+  }
+
+  .subtitle {
+    margin-left:0;
+    font-size:11px;
+  }
+
+  .tabs.workflow-dashboard {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:9px;
+  }
+
+  .workflow-dashboard .tab {
+    min-height:76px;
+    padding:10px;
+    gap:8px;
+  }
+
+  .tab-icon {
+    width:35px;
+    height:35px;
+    flex-basis:35px;
+    font-size:17px;
+  }
+
+  .tab-info strong {
+    font-size:11px;
+  }
+
+  .tab-info small {
+    font-size:9px;
+  }
+
+  .tab-count {
+    min-width:21px;
+    height:21px;
+    font-size:10px;
+  }
+
+  .card {
+    padding:14px;
+    border-radius:12px;
+  }
+
+  .customer-grid {
+    grid-template-columns:1fr;
+  }
+
+  .header-reset-btn {
+    width:100%;
+  }
+
+  .section-heading {
+    flex-direction:row;
+    flex-wrap:wrap;
+  }
+
+  .total-amount {
+    font-size:22px;
+  }
+}
+
+@media(max-width:380px) {
+  .tabs.workflow-dashboard {
+    grid-template-columns:1fr;
+  }
+}
+
+
 </style>
 </head>
 <body>
