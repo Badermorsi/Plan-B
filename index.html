@@ -189,6 +189,12 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 @media(max-width:1250px){.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:760px){.app{padding:13px}.tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tab{min-height:60px;padding:12px;font-size:11px}header{padding:22px 18px}header:before{display:none}.card{padding:16px}.invoice-table{min-width:1000px}}
 
+
+/* Channel source and reference fields */
+#channelSource,#customerReference{width:100%;min-height:43px}
+.reference-cell{max-width:180px;white-space:normal;overflow-wrap:anywhere;font-size:11px!important}
+.invoice-table .column-filter-row th{vertical-align:top}
+@media(max-width:900px){.customer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -242,6 +248,8 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
         </select>
       </div>
       <div class="field salesman-field"><label for="salesman">Salesman</label><input id="salesman" type="text" placeholder="Enter salesman code or name"></div>
+      <div class="field"><label for="channelSource">Channel Source</label><input id="channelSource" list="channelSourceOptions" placeholder="Search / choose channel"><datalist id="channelSourceOptions"><option value="Call Center"><option value="Whatsapp"><option value="E-commerce"><option value="Talabat"><option value="Instashop"><option value="Nownow"><option value="Deliveroo"><option value="Rx support"></datalist></div>
+      <div class="field"><label for="customerReference">Customer Reference <span id="customerReferenceRequiredMark" style="color:#d94355;display:none">*</span></label><input id="customerReference" type="text" placeholder="Enter customer reference (if available)"></div>
     </div>
   </div>
 
@@ -275,7 +283,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
     <button class="secondary-btn dashboard-clear-btn" type="button" data-clear-stage="invoices">Clear Filter</button>
   </div>
   <div class="table-wrap"><table class="invoice-table"><thead><tr>
-    <th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Customer Name</th><th>Customer Number</th><th>Area Name</th><th>Items</th><th>Total Amount</th><th>Status</th><th>Driver</th><th class="action-heading">Actions</th>
+    <th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Customer Name</th><th>Customer Number</th><th>Channel Source</th><th>Customer Reference</th><th>Area Name</th><th>Items</th><th>Total Amount</th><th>Status</th><th>Driver</th><th class="action-heading">Actions</th>
   </tr></thead><tbody id="invoiceListRows"></tbody></table></div>
   <div id="invoiceEmpty" class="empty-state">No invoices created yet.</div>
 </div></section><section id="pendingPanel" class="panel"><div class="card">
@@ -286,7 +294,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
     <button class="secondary-btn dashboard-clear-btn" type="button" data-clear-stage="pending">Clear Filter</button>
   </div>
 <div class="table-wrap"><table class="invoice-table"><thead><tr>
-<th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Customer Name</th><th>Customer Number</th><th>Area Name</th><th>Items</th><th>Total Amount</th><th>Status</th><th>Driver</th><th class="action-heading">Actions</th>
+<th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Customer Name</th><th>Customer Number</th><th>Channel Source</th><th>Customer Reference</th><th>Area Name</th><th>Items</th><th>Total Amount</th><th>Status</th><th>Driver</th><th class="action-heading">Actions</th>
 </tr></thead><tbody id="pendingRows"></tbody></table></div>
 <div id="pendingEmpty" class="empty-state">No orders in this stage.</div>
 </div></section><section id="partialPanel" class="panel"><div class="card">
@@ -297,7 +305,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
     <button class="secondary-btn dashboard-clear-btn" type="button" data-clear-stage="partial">Clear Filter</button>
   </div>
 <div class="table-wrap"><table class="invoice-table"><thead><tr>
-<th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Customer Name</th><th>Customer Number</th><th>Area Name</th><th>Items</th><th>Total Amount</th><th>Status</th><th>Driver</th><th class="action-heading">Actions</th>
+<th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Customer Name</th><th>Customer Number</th><th>Channel Source</th><th>Customer Reference</th><th>Area Name</th><th>Items</th><th>Total Amount</th><th>Status</th><th>Driver</th><th class="action-heading">Actions</th>
 </tr></thead><tbody id="partialRows"></tbody></table></div>
 <div id="partialEmpty" class="empty-state">No orders requiring partial preparation.</div>
 </div></section><section id="readyPanel" class="panel"><div class="card">
@@ -308,7 +316,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
     <button class="secondary-btn dashboard-clear-btn" type="button" data-clear-stage="ready">Clear Filter</button>
   </div>
 <div class="table-wrap"><table class="invoice-table"><thead><tr>
-<th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Customer Name</th><th>Customer Number</th><th>Area Name</th><th>Items</th><th>Total Amount</th><th>Status</th><th>Driver</th><th class="action-heading">Actions</th>
+<th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Customer Name</th><th>Customer Number</th><th>Channel Source</th><th>Customer Reference</th><th>Area Name</th><th>Items</th><th>Total Amount</th><th>Status</th><th>Driver</th><th class="action-heading">Actions</th>
 </tr></thead><tbody id="readyRows"></tbody></table></div>
 <div id="readyEmpty" class="empty-state">No orders in this stage.</div>
 </div></section><section id="underPanel" class="panel"><div class="card">
@@ -319,7 +327,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
     <button class="secondary-btn dashboard-clear-btn" type="button" data-clear-stage="under">Clear Filter</button>
   </div>
 <div class="table-wrap"><table class="invoice-table"><thead><tr>
-<th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Customer Name</th><th>Customer Number</th><th>Area Name</th><th>Items</th><th>Total Amount</th><th>Status</th><th>Driver</th><th class="action-heading">Actions</th>
+<th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Customer Name</th><th>Customer Number</th><th>Channel Source</th><th>Customer Reference</th><th>Area Name</th><th>Items</th><th>Total Amount</th><th>Status</th><th>Driver</th><th class="action-heading">Actions</th>
 </tr></thead><tbody id="underRows"></tbody></table></div>
 <div id="underEmpty" class="empty-state">No orders in this stage.</div>
 </div></section><section id="completedPanel" class="panel"><div class="card">
@@ -330,7 +338,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
     <button class="secondary-btn dashboard-clear-btn" type="button" data-clear-stage="completed">Clear Filter</button>
   </div>
 <div class="table-wrap"><table class="invoice-table"><thead><tr>
-<th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Customer Name</th><th>Customer Number</th><th>Area Name</th><th>Items</th><th>Total Amount</th><th>Status</th><th>Driver</th><th class="action-heading">Actions</th>
+<th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Customer Name</th><th>Customer Number</th><th>Channel Source</th><th>Customer Reference</th><th>Area Name</th><th>Items</th><th>Total Amount</th><th>Status</th><th>Driver</th><th class="action-heading">Actions</th>
 </tr></thead><tbody id="completedRows"></tbody></table></div>
 <div id="completedEmpty" class="empty-state">No orders in this stage.</div>
 </div></section><section id="cancelledPanel" class="panel"><div class="card">
@@ -341,7 +349,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
     <button class="secondary-btn dashboard-clear-btn" type="button" data-clear-stage="cancelled">Clear Filter</button>
   </div>
 <div class="table-wrap"><table class="invoice-table"><thead><tr>
-<th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Customer Name</th><th>Customer Number</th><th>Area Name</th><th>Items</th><th>Total Amount</th><th>Status</th><th>Driver</th><th class="action-heading">Actions</th>
+<th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Customer Name</th><th>Customer Number</th><th>Channel Source</th><th>Customer Reference</th><th>Area Name</th><th>Items</th><th>Total Amount</th><th>Status</th><th>Driver</th><th class="action-heading">Actions</th>
 </tr></thead><tbody id="cancelledRows"></tbody></table></div>
 <div id="cancelledEmpty" class="empty-state">No orders in this stage.</div>
 </div></section><section id="preparePanel" class="panel"><div class="card">
@@ -728,6 +736,8 @@ function getCustomerDetails(){
     buildingNumber:$("buildingNumber").value.trim(),
     paymentMethod:$("paymentMethod").value,
     salesman:$("salesman").value.trim(),
+    channelSource:$("channelSource").value.trim(),
+    customerReference:$("customerReference").value.trim(),
     notes:$("invoiceNotes").value.trim()
   };
 }
@@ -749,6 +759,23 @@ function validateCustomerDetails(){
       location.focus();return false;
     }
   }
+  const channel=$("channelSource").value.trim();
+  const allowedChannels=["Call Center","Whatsapp","E-commerce","Talabat","Instashop","Nownow","Deliveroo","Rx support"];
+  if(channel&&!allowedChannels.includes(channel)){
+    $("channelSource").classList.add("invalid");
+    alert("Please choose a Channel Source from the available list.");
+    $("channelSource").focus();return false;
+  }
+  $("channelSource").classList.remove("invalid");
+  const requiresReference=["E-commerce","Talabat","Instashop","Nownow","Deliveroo"].includes(channel);
+  const reference=$("customerReference");
+  reference.classList.remove("invalid");
+  $("customerReferenceRequiredMark").style.display=requiresReference?"inline":"none";
+  if(requiresReference&&!reference.value.trim()){
+    reference.classList.add("invalid");
+    alert("Customer Reference is mandatory for the selected Channel Source.");
+    reference.focus();return false;
+  }
   if(!valid){
     alert("Please complete all six mandatory customer details before saving the invoice.");
     const first=fields.map(id=>$(id)).find(input=>!input.value.trim());
@@ -766,7 +793,8 @@ function nextInvoiceNumber(){
 function resetInvoiceForm(){
   editingInvoiceNumber=null;editingInvoiceOriginal=null;
   invoiceLines=[createBlankLine()];
-  ["customerNumber","customerName","areaName","locationLink","buildingNumber","paymentMethod","salesman"].forEach(id=>$(id).value="");
+  ["customerNumber","customerName","areaName","locationLink","buildingNumber","paymentMethod","salesman","channelSource","customerReference"].forEach(id=>$(id).value="");
+  $("customerReferenceRequiredMark").style.display="none";
   $("invoiceNotes").value="";
   $("createHeading").textContent="Create Invoice";
   $("createInvoiceBtn").textContent="Create Invoice";
@@ -832,6 +860,11 @@ function createInvoice(){
   }
   resetInvoiceForm();updateInvoiceCount();renderInvoiceList();showTab("invoices");
 }
+$("channelSource").addEventListener("input",()=>{
+  const required=["E-commerce","Talabat","Instashop","Nownow","Deliveroo"].includes($("channelSource").value.trim());
+  $("customerReferenceRequiredMark").style.display=required?"inline":"none";
+  $("customerReference").placeholder=required?"Required for this channel":"Enter customer reference (if available)";
+});
 $("createInvoiceBtn").addEventListener("click",createInvoice);
 $("cancelEditBtn").addEventListener("click",()=>{
   if(!confirm("Cancel editing this invoice? Your unsaved changes will be lost."))return;
@@ -871,6 +904,8 @@ function invoiceRow(invoice,stage,showStatus=false){
     <td>${escapeHtml(invoice.salesman||"—")}</td>
     <td>${escapeHtml(invoice.customerName||"—")}</td>
     <td>${escapeHtml(invoice.customerNumber||"—")}</td>
+    <td>${escapeHtml(invoice.channelSource||"—")}</td>
+    <td class="reference-cell">${escapeHtml(invoice.customerReference||"—")}</td>
     <td>${escapeHtml(invoice.areaName||"—")}</td>
     <td>${(invoice.lines||[]).length}</td><td>${money(invoice.total)} AED</td>
     <td><span class="status-pill ${statusClass(invoice.status||"pending")}">${statusLabel(invoice.status||"pending")}</span></td>
@@ -966,12 +1001,21 @@ function applyTableColumnFilters(table){
 }
 function applyAllColumnFilters(){document.querySelectorAll(".invoice-table").forEach(applyTableColumnFilters);}
 
+function syncDashboardSearchVisibility(){
+  const stages={invoices:invoices.length,pending:invoices.filter(x=>(x.status||"pending")==="pending").length,partial:invoices.filter(x=>x.status==="partial").length,ready:invoices.filter(x=>x.status==="ready").length,under:invoices.filter(x=>x.status==="under").length,completed:invoices.filter(x=>x.status==="completed").length,cancelled:invoices.filter(x=>x.status==="cancelled").length};
+  document.querySelectorAll("[data-dashboard-search]").forEach(box=>{box.style.display=stages[box.dataset.dashboardSearch]>0?"flex":"none";});
+  document.querySelectorAll(".invoice-table").forEach(table=>{
+    const body=table.tBodies[0];const row=table.tHead?.querySelector(".column-filter-row");
+    if(row)row.style.display=body&&body.rows.length?"":"none";
+  });
+}
+
 function renderInvoiceList(){
   const tbody=$("invoiceListRows");tbody.innerHTML="";
   const visible=filteredDashboardInvoices(invoices,"invoices");
   tbody.innerHTML=visible.map(invoice=>invoiceRow(invoice,"all",true)).join("");
   $("invoiceEmpty").style.display=visible.length?"none":"block";
-  bindWorkflowActions(tbody);applyTableColumnFilters(tbody.closest("table"));updateInvoiceCount();updateWorkflowCounts();
+  bindWorkflowActions(tbody);applyTableColumnFilters(tbody.closest("table"));updateInvoiceCount();updateWorkflowCounts();syncDashboardSearchVisibility();
 }
 function renderStatusList(stage){
   const map={pending:"pending",partial:"partial",ready:"ready",under:"under",completed:"completed",cancelled:"cancelled"};
@@ -981,7 +1025,7 @@ function renderStatusList(stage){
   rows.innerHTML=list.map(invoice=>invoiceRow(invoice,stage,false)).join("");
   $(map[stage]+"Empty").style.display=list.length?"none":"block";
   $(map[stage]+"ListStatus").textContent=list.length+" order"+(list.length===1?"":"s");
-  bindWorkflowActions(rows);applyTableColumnFilters(rows.closest("table"));updateWorkflowCounts();
+  bindWorkflowActions(rows);applyTableColumnFilters(rows.closest("table"));updateWorkflowCounts();syncDashboardSearchVisibility();
 }
 function updateWorkflowCounts(){
   const counts={pending:0,partial:0,ready:0,under:0,completed:0,cancelled:0};
@@ -1001,6 +1045,9 @@ function editInvoice(number){
   $("buildingNumber").value=invoice.buildingNumber||"";
   $("paymentMethod").value=invoice.paymentMethod||"";
   $("salesman").value=invoice.salesman||"";
+  $("channelSource").value=invoice.channelSource||"";
+  $("customerReference").value=invoice.customerReference||"";
+  $("customerReferenceRequiredMark").style.display=["E-commerce","Talabat","Instashop","Nownow","Deliveroo"].includes(invoice.channelSource)?"inline":"none";
   $("invoiceNotes").value=invoice.notes||"";
   editingInvoiceOriginal=JSON.parse(JSON.stringify(invoice));
   $("createInvoiceLanding").style.display="none";
@@ -1029,6 +1076,8 @@ function buildOrderText(invoice){
   const lines = [
     "Invoice No.: " + (invoice.number || "—"),
     "Date: " + formatDate(invoice.createdAt),
+    "Channel Source: " + (invoice.channelSource || "—"),
+    ...(invoice.customerReference ? ["Customer Reference: " + invoice.customerReference] : []),
     "Payment: " + (invoice.paymentMethod || "—"),
     "Customer Name: " + (invoice.customerName || "—"),
     "Customer Number: " + (invoice.customerNumber || "—"),
@@ -1221,6 +1270,8 @@ body{width:74mm;margin:0 auto;font-size:11px;font-weight:600;-webkit-print-color
 .heading{font-size:17px;font-weight:800;margin:0 0 3px}
 .subheading{font-size:10px;margin-bottom:8px}
 .order-id{font-size:14px;font-weight:900;letter-spacing:.2px;color:#000;margin-top:3px}
+.reference-print-box{border:1.5px solid #111;border-radius:5px;padding:5px 7px;margin:7px auto 0;max-width:100%;text-align:left;overflow-wrap:anywhere}
+.reference-print-label{font-size:9px;font-weight:900;margin-bottom:3px}.reference-print-value{font-size:10px;font-weight:800;line-height:1.35}
 .rule{border-top:1px dashed #333;margin:7px 0}
 .meta{line-height:1.55;font-size:10px}
 table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:8px}
@@ -1249,10 +1300,12 @@ td{font-size:10px;font-weight:700;color:#000;padding:5px 1px;vertical-align:top;
   <div class="center">
     <div class="heading">Invoice</div>
     <div class="subheading order-id">Order ID: ${escapeHtml(invoice.number)}</div>
+    ${invoice.customerReference?`<div class="reference-print-box"><div class="reference-print-label">Customer Reference:</div><div class="reference-print-value">${escapeHtml(invoice.customerReference)}</div></div>`:""}
   </div>
   <div class="rule"></div>
   <div class="meta">
     <div><strong>Date:</strong> ${escapeHtml(date)}</div>
+    ${invoice.channelSource?`<div><strong>Channel Source:</strong> ${escapeHtml(invoice.channelSource)}</div>`:""}
     ${invoice.paymentMethod?`<div><strong>Payment:</strong> ${escapeHtml(invoice.paymentMethod)}</div>`:""}
   </div>
   <div class="rule"></div>
@@ -1301,6 +1354,8 @@ function openInvoice(number){
   $("detailMeta").innerHTML=[
     "Date: "+escapeHtml(dateText),
     "Customer Number: "+escapeHtml(invoice.customerNumber||"—"),
+    "Channel Source: "+escapeHtml(invoice.channelSource||"—"),
+    "Customer Reference: "+escapeHtml(invoice.customerReference||"—"),
     "Customer Name: "+escapeHtml(invoice.customerName||"—"),
     "Area Name: "+escapeHtml(invoice.areaName||"—"),
     "Building No.: "+escapeHtml(invoice.buildingNumber||"—"),
