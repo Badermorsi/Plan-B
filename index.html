@@ -851,13 +851,17 @@ function installColumnFilters(){
       if(index===head.cells.length-1 || !keepFilter){
         th.innerHTML="&nbsp;";
       }else{
-        const input=document.createElement("input");input.type="search";input.className="column-filter";
+        const input=document.createElement("input");input.type="text";input.className="column-filter";
         input.value="";input.defaultValue="";
-        input.setAttribute("autocomplete","off");
+        // Prevent Chrome from restoring a previously typed Area Name/filter value.
+        input.setAttribute("autocomplete","new-password");
+        input.setAttribute("autofill","off");
+        input.readOnly=true;
+        input.addEventListener("focus",()=>{input.readOnly=false;input.value="";},{once:true});
         input.setAttribute("autocorrect","off");
         input.setAttribute("spellcheck","false");
         input.setAttribute("aria-label",cell.textContent.trim());
-        input.name="column-search-"+tableIndex+"-"+index;
+        input.name="tbl_filter_"+tableIndex+"_"+index+"_"+Math.random().toString(36).slice(2);
         input.dataset.column=String(index);
         input.addEventListener("keydown",event=>{
           if(event.key==="Enter"){event.preventDefault();applyTableColumnFilters(table);}
@@ -1252,7 +1256,9 @@ window.addEventListener("resize",()=>{
 
 invoiceLines=[createBlankLine()];
 installColumnFilters();
-document.querySelectorAll(".column-filter").forEach(input=>{input.value="";input.defaultValue="";});
+function clearRestoredColumnSearches(){document.querySelectorAll(".column-filter").forEach(input=>{input.value="";input.defaultValue="";input.removeAttribute("value");});}
+clearRestoredColumnSearches();
+window.addEventListener("pageshow",clearRestoredColumnSearches);
 renderInvoiceRows();
 updateInvoiceCount();
 updateWorkflowCounts();
