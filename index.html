@@ -585,34 +585,37 @@ function renderInvoiceRows(){
     tr.innerHTML=`
       <td class="search-cell">
         <div class="search-wrap">
-          <input class="search-input" type="text" autocomplete="new-password" autocapitalize="off" spellcheck="false" readonly
+          <input class="search-input ${line.committed?"fixed-sku":"pending-sku"}" type="text" autocomplete="new-password" autocapitalize="off" spellcheck="false" ${line.committed?"readonly":""}
             name="item_lookup_${index}_${Date.now()}"
-            placeholder="Scan barcode or enter SKU / item name"
-            aria-label="Search item ${index+1}"
-            value="" data-index="${index}">
+            placeholder="${line.committed?"Fixed SKU — remove item to replace":"Scan barcode or enter SKU / item name"}"
+            aria-label="${line.committed?"Fixed SKU":"Search item "+(index+1)}"
+            title="${line.committed?"SKU is fixed. Click × to remove this item.":item?"Click the SKU to clear it and scan another item.":"Search by barcode, SKU, or item name."}"
+            value="${item?escapeHtml(item.sku):escapeHtml(line.query||"")}" data-index="${index}">
         </div>
       </td>
-      <td class="data-cell item-name ${item?"":"empty-value"}">${item?escapeHtml(item.name):"—"}</td>
+      <td class="data-cell item-name ${(item&&line.committed)?"":"empty-value"}">${item&&line.committed?escapeHtml(item.name):"—"}</td>
       <td><input type="number" class="quantity-input" data-quantity="${index}" min="1" step="1"
-        value="${quantity}" ${item?"":"disabled"} style="width:80px;padding:9px;border:1px solid #cbd8d2;border-radius:8px"></td>
-      <td class="data-cell">${item?money(item.retail*quantity):"—"}</td>
-      <td class="data-cell">${item?money(item.vat)+"%":"—"}</td>
-      <td class="data-cell">${item?money(item.priceVat*quantity):"—"}</td>
+        value="${quantity}" ${item&&line.committed?"":"disabled"} style="width:80px;padding:9px;border:1px solid #cbd8d2;border-radius:8px"></td>
+      <td class="data-cell">${item&&line.committed?money(item.retail*quantity):"—"}</td>
+      <td class="data-cell">${item&&line.committed?money(item.vat)+"%":"—"}</td>
+      <td class="data-cell">${item&&line.committed?money(item.priceVat*quantity):"—"}</td>
       <td><div class="row-button-group">
-        ${index===invoiceLines.map((x,i)=>x.item?i:-1).filter(i=>i>=0).slice(-1)[0]?`<button class="add-btn" type="button" title="Add next item row" data-add="${index}" ${item?"":"disabled"}>+</button>`:""}
-        <button class="remove-row-btn" type="button" title="Cancel this item row" aria-label="Cancel item row" data-remove="${index}">×</button>
+        ${item&&!line.committed?`<button class="add-btn" type="button" title="Confirm and add this item to the invoice" aria-label="Add ${escapeHtml(item.sku)} to invoice" data-add="${index}">+</button>`:""}
+        <button class="remove-row-btn" type="button" title="Remove this item row" aria-label="Remove item row" data-remove="${index}">×</button>
       </div></td>`;
     tbody.appendChild(tr);
   });
 
   tbody.querySelectorAll(".search-input").forEach(input=>{
-    // Prevent browser-saved values; unlock only after deliberate focus.
     input.addEventListener("focus",()=>{
       const index=Number(input.dataset.index);
-      input.value="";
-      if(invoiceLines[index])invoiceLines[index].query="";
+      const line=invoiceLines[index];
+      // A committed SKU is locked. A selected-but-not-added SKU is a shortcut:
+      // clicking it clears the selection so another item can be scanned.
+      if(line?.committed)return;
+      if(line?.item&&!line.committed){line.item=null;line.query="";input.value="";input.closest("tr")?.querySelector("[data-add]")?.remove();updateTotal();}
       input.readOnly=false;
-    },{once:true});
+    });
     input.addEventListener("input",onSearchInput);
     input.addEventListener("keydown",onSearchKeydown);
   });
@@ -643,13 +646,14 @@ function renderInvoiceRows(){
   updateTotal();
 }
 function addNextLine(index){
-  if(!invoiceLines[index]?.item)return;
-  invoiceLines[index].committed=true;
-  if(index===invoiceLines.length-1)invoiceLines.push(createBlankLine());
-  else if(!invoiceLines[index+1].item){}
-  else invoiceLines.splice(index+1,0,createBlankLine());
+  const line=invoiceLines[index];
+  if(!line?.item||line.committed)return;
+  line.committed=true;
+  // Keep one clean scan row available after the last confirmed item.
+  if(!invoiceLines.some((entry,i)=>i>index&&!entry.item&&!String(entry.query||"").trim()))invoiceLines.push(createBlankLine());
   renderInvoiceRows();
-  const next=$("invoiceRows").querySelectorAll(".search-input")[index+1];
+  const rows=[...$("invoiceRows").querySelectorAll(".search-input")];
+  const next=rows.find((input,i)=>i>index&&!invoiceLines[i]?.item&&!String(invoiceLines[i]?.query||"").trim());
   if(next)next.focus();
 }
 function removeLine(index){
@@ -725,7 +729,11 @@ function selectItem(index,item){
 function updateTotal(){
   const total=invoiceLines.reduce((sum,line)=>sum+(line.item&&line.committed?line.item.priceVat*Math.max(1,Number(line.quantity)||1):0),0);
   $("invoiceTotal").textContent=money(total)+" AED";
-  $("createInvoiceBtn").disabled=!items.length||!invoiceLines.some(line=>line.item&&line.committed);
+  const hasCommitted=invoiceLines.some(line=>line.item&&line.committed);
+  const hasUnconfirmed=invoiceLines.some(line=>(line.item&&!line.committed)||String(line.query||"").trim());
+  // Allow the button to trigger the required confirmation for unconfirmed rows,
+  // but createInvoice() will always stop and return after that confirmation.
+  $("createInvoiceBtn").disabled=!items.length||(!hasCommitted&&!hasUnconfirmed);
 }
 
 function getCustomerDetails(){
@@ -805,6 +813,34 @@ function resetInvoiceForm(){
   renderInvoiceRows();
 }
 function createInvoice(){
+  const unconfirmed=invoiceLines.map((line,index)=>({line,index})).filter(({line})=>(line.item&&!line.committed)||String(line.query||"").trim());
+  if(unconfirmed.length){
+    const names=unconfirmed.map(({line})=>line.item?line.item.name:(line.query||"Unselected item")).join("\n");
+    const addThem=confirm("These item(s) have not been confirmed with the + button:\n\n"+names+"\n\nDo you want to add them to the invoice?\n\nYes = add them, then click Create Invoice again.\nNo = remove them, then click Create Invoice again.");
+    if(addThem){
+      for(const {line} of unconfirmed){
+        if(!line.item){
+          const matches=searchItems(line.query||"");
+          const exact=items.filter(item=>item.sku.toLowerCase()===String(line.query||"").trim().toLowerCase());
+          const found=exact.length===1?exact[0]:(matches.length===1?matches[0]:null);
+          if(!found){
+            alert("I could not identify this item uniquely: "+(line.query||"")+". Please choose the correct item from the search suggestions, then click +.");
+            return;
+          }
+          line.item=found;line.query="";
+        }
+        line.committed=true;
+      }
+      if(!invoiceLines.some(line=>!line.item&&!String(line.query||"").trim()))invoiceLines.push(createBlankLine());
+    }else{
+      // Remove every unconfirmed selection/search. Confirmed invoice rows stay untouched.
+      invoiceLines=invoiceLines.filter(line=>line.committed);
+      if(!invoiceLines.length)invoiceLines=[createBlankLine()];
+      if(!invoiceLines.some(line=>!line.item&&!String(line.query||"").trim()))invoiceLines.push(createBlankLine());
+    }
+    renderInvoiceRows();
+    return; // Never save on the same click as the Yes/No decision.
+  }
   if(!validateCustomerDetails())return;
   const lines=invoiceLines.filter(line=>line.item&&line.committed).map(line=>{
     const quantity=Math.max(1,Number(line.quantity)||1);
@@ -1294,6 +1330,11 @@ td{font-size:10px;font-weight:700;color:#000;padding:5px 1px;vertical-align:top;
 .location{margin-top:7px;text-align:center;font-size:9px}
 .thanks{text-align:center;margin-top:12px;font-size:10px}
 @media print{body{width:74mm}.receipt{padding:0}a{color:#111;text-decoration:none}}
+
+/* Confirmed versus unconfirmed SKU states */
+.search-input.fixed-sku{background:#eef7f3!important;border:1.5px solid #178267!important;color:#145b49!important;font-weight:850;cursor:not-allowed;letter-spacing:.02em}
+.search-input.pending-sku{background:#fffdf5!important;border-color:#e5b94d!important;color:#75520a!important;font-weight:800;cursor:text}
+.search-input.pending-sku:focus{background:#fff!important}
 </style>
 </head>
 <body>
