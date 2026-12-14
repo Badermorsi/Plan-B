@@ -151,6 +151,44 @@ main{min-width:0}.panel.active{animation:panelIn .22s ease}@keyframes panelIn{fr
 @media(max-width:1150px){.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}.tab{min-height:58px}.customer-grid{grid-template-columns:repeat(3,minmax(130px,1fr))}}
 @media(max-width:700px){.app{padding:14px}.tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tab{min-height:52px;font-size:11px}.card{padding:15px;border-radius:16px}header{padding:20px;border-radius:18px}.header-reset-btn{width:auto}.subtitle{margin-left:0}.customer-grid{grid-template-columns:1fr}.section-heading{align-items:center;flex-direction:row}.total-row{gap:12px}.total-amount{font-size:22px}}
 
+
+/* ===== SIGNATURE REDESIGN: premium pharmacy operations workspace ===== */
+:root{--primary:#087f70;--primary-dark:#075b55;--bg:#f2f5f9;--surface:#fff;--text:#172b3a;--muted:#718096;--border:#e3eaf1;--shadow:0 12px 34px rgba(24,45,68,.07)}
+html{scroll-behavior:smooth}body{background:radial-gradient(ellipse at 8% 0%,rgba(11,155,133,.08),transparent 32%),linear-gradient(180deg,#f5f8fb 0%,#eef3f7 100%);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#172b3a;letter-spacing:-.01em}
+.app{padding:28px clamp(14px,2.4vw,38px) 48px;max-width:1920px;margin:auto}
+header{padding:30px 34px;border-radius:25px;background:linear-gradient(115deg,#092f3d 0%,#075b60 48%,#079b83 100%);box-shadow:0 20px 48px rgba(7,73,78,.2);border:1px solid rgba(255,255,255,.16);margin-bottom:25px}
+header:before{content:"PHARMACY OPERATIONS";position:absolute;right:35px;bottom:18px;font-size:10px;font-weight:900;letter-spacing:.2em;color:rgba(255,255,255,.23);z-index:1}
+.brand-mark{border-radius:17px;background:linear-gradient(145deg,rgba(255,255,255,.25),rgba(255,255,255,.08));box-shadow:0 8px 20px rgba(0,0,0,.12);font-size:26px}
+h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:13px;letter-spacing:.025em}
+.tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;margin:0 0 25px}
+.tab{min-height:76px;justify-content:space-between;align-items:center;text-align:left;padding:15px 16px;border-radius:17px;border:1px solid #e3eaf1;background:rgba(255,255,255,.92);color:#506276;font-size:13px;font-weight:800;box-shadow:0 5px 16px rgba(24,45,68,.045);transition:transform .2s,border-color .2s,box-shadow .2s}
+.tab:before{content:"";width:5px;height:29px;border-radius:8px;background:#9aaaba;position:absolute;left:0;top:50%;transform:translateY(-50%)}
+.tab span{min-width:29px;height:29px;padding:0 8px;border-radius:10px;background:#edf2f7;color:#31485d;font-size:12px}
+.tab:hover{transform:translateY(-3px);box-shadow:0 12px 24px rgba(24,45,68,.1);border-color:#b8d8d2}
+.tab.active{background:linear-gradient(135deg,#083e4a,#087f70);border-color:#087f70;color:#fff;box-shadow:0 12px 26px rgba(8,127,112,.22)}.tab.active:before{background:#8ff0d8}.tab.active span{background:rgba(255,255,255,.19);color:#fff}
+/* Stage-specific navigation accents */
+.tab[data-tab="pending"]:before{background:#ef9a9a}.tab[data-tab="pending"] span{background:#fff0ef;color:#b43b3b}
+.tab[data-tab="ready"]:before{background:#e7bd36}.tab[data-tab="ready"] span{background:#fff7d9;color:#8a6800}
+.tab[data-tab="under"]:before{background:#54b8d1}.tab[data-tab="under"] span{background:#e8f8fc;color:#16758b}
+.tab[data-tab="completed"]:before{background:#43b581}.tab[data-tab="completed"] span{background:#e7f8ef;color:#18784c}
+.tab[data-tab="cancelled"]:before{background:#e05260}.tab[data-tab="cancelled"] span{background:#ffedef;color:#b72e40}
+.card{padding:27px;border-radius:22px;border:1px solid #e5ebf2;background:rgba(255,255,255,.97);box-shadow:0 12px 35px rgba(28,48,70,.065)}
+.section-heading{margin-bottom:20px}h2{font-size:22px;letter-spacing:-.045em;color:#183448}.section-heading h2:before{height:24px;background:linear-gradient(180deg,#11a88d,#087f70)}
+.dashboard-search{background:#f6f9fc;border:1px solid #e7edf4;border-radius:14px;padding:13px;gap:9px}.dashboard-search input{border-radius:10px;min-height:40px}
+.table-wrap{border:1px solid #e5ebf2;border-radius:15px;box-shadow:0 3px 12px rgba(20,40,60,.025);overflow:auto}
+.invoice-table{min-width:1120px;border-spacing:0}.invoice-table th{background:#f1f5f9;color:#53677b;padding:15px 12px;font-size:10px;letter-spacing:.09em;white-space:nowrap;border-bottom:1px solid #dfe7ef}.invoice-table td{padding:14px 12px;font-size:12px;color:#34495e;border-bottom:1px solid #edf1f5}.invoice-table tbody tr:nth-child(even) td{background:#fbfcfe}.invoice-table tbody tr:hover td{background:#f0faf7}
+/* Column search controls now sit directly UNDER their column headings */
+.invoice-table thead .column-filter-row th{position:relative;background:#f8fafc;padding:8px 7px 11px;border-bottom:1px solid #dfe7ef}
+.column-filter{display:block;width:100%!important;min-width:0!important;max-width:100%!important;height:30px;padding:5px 8px!important;border:1px solid #d9e2eb!important;border-radius:7px!important;background:#fff!important;color:#31475b;font-size:10px!important;text-align:left!important;box-shadow:inset 0 1px 2px rgba(25,45,65,.025)}
+.column-filter::placeholder{color:#9aa8b6}.column-filter:focus{border-color:#0b9b85!important;box-shadow:0 0 0 3px rgba(11,155,133,.1)!important}
+.invoice-link{color:#087f70;font-weight:850}.status-pill{padding:7px 11px;border-radius:8px;font-size:10px;font-weight:850;letter-spacing:.035em}
+.status-pending{background:#ffe9e8!important;color:#b83232!important}.status-partial{background:#fff3dc!important;color:#966000!important}.status-ready{background:#fff4bf!important;color:#785900!important}.status-under{background:#e5f7fc!important;color:#08758e!important}.status-completed{background:#e2f6e9!important;color:#147447!important}.status-cancelled{background:#ffe5e8!important;color:#b42335!important}
+.primary-btn,.secondary-btn,.danger-btn{min-height:40px;border-radius:10px;font-weight:800}.primary-btn{background:linear-gradient(135deg,#087f70,#0ba58c);box-shadow:0 5px 13px rgba(8,127,112,.16)}.secondary-btn{background:#eaf3f5;color:#24556a}.danger-btn{background:#d94355}.icon-btn{border-radius:9px;transition:.15s}.icon-btn:hover{transform:translateY(-2px);filter:brightness(.97)}
+.empty-state{padding:52px 18px;color:#8a9aaa;font-size:13px}.customer-section{border-radius:17px}.field input,.field select,.field textarea{border-radius:10px!important}.total-row{border-radius:16px;background:linear-gradient(110deg,#edf8f5,#f4fbf9);border-color:#d8eee7}
+.detail-status-box{border-radius:14px;background:#f7fafc;border-color:#e3eaf1}.modal-backdrop{backdrop-filter:blur(7px)}.order-text-modal{border-radius:22px}
+@media(max-width:1250px){.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:760px){.app{padding:13px}.tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tab{min-height:60px;padding:12px;font-size:11px}header{padding:22px 18px}header:before{display:none}.card{padding:16px}.invoice-table{min-width:1000px}}
+
 </style>
 </head>
 <body>
@@ -486,7 +524,7 @@ $("confirmResetInvoices").addEventListener("click",()=>{
     ["pending","partial","ready","under","completed","cancelled"].forEach(renderStatusList);
     closeResetInvoicesModal();
     showTab("invoices");
-    alert("All invoices have been deleted. Your next invoice will be INV-0001.");
+    alert("All invoices have been deleted. Your next invoice will be INV-00001.");
   }catch(error){
     console.error(error);
     $("resetInvoicesError").textContent="Reset failed. Browser storage may be unavailable. No success was reported.";
@@ -723,7 +761,7 @@ function nextInvoiceNumber(){
   let serial=Number(localStorage.getItem(SERIAL_KEY)||"1");
   if(!Number.isFinite(serial)||serial<1)serial=1;
   localStorage.setItem(SERIAL_KEY,String(serial+1));
-  return"INV-"+String(serial).padStart(6,"0");
+  return"INV-"+String(serial).padStart(5,"0");
 }
 function resetInvoiceForm(){
   editingInvoiceNumber=null;editingInvoiceOriginal=null;
@@ -800,7 +838,7 @@ $("cancelEditBtn").addEventListener("click",()=>{
   resetInvoiceForm();
 });
 
-function updateInvoiceCount(){$("invoiceCount").textContent=invoices.length?`(${invoices.length})`:"";}
+function updateInvoiceCount(){$("invoiceCount").textContent=String(invoices.length);}
 function statusLabel(status){
   return ({pending:"Pending",partial:"Partial Preparation",ready:"Ready for Delivery",under:"Under Delivery",completed:"Completed",cancelled:"Cancelled"})[status]||"Pending";
 }
@@ -915,7 +953,7 @@ function installColumnFilters(){
       }
       row.appendChild(th);
     });
-    table.tHead.insertBefore(row,head);
+    table.tHead.appendChild(row);
   });
 }
 function applyTableColumnFilters(table){
@@ -948,7 +986,7 @@ function renderStatusList(stage){
 function updateWorkflowCounts(){
   const counts={pending:0,partial:0,ready:0,under:0,completed:0,cancelled:0};
   invoices.forEach(i=>{const s=i.status||"pending";if(counts[s]!==undefined)counts[s]++;});
-  Object.entries(counts).forEach(([s,count])=>{const el=$(s+"Count");if(el)el.textContent=count?`(${count})`:"";});
+  Object.entries(counts).forEach(([s,count])=>{const el=$(s+"Count");if(el)el.textContent=String(count);});
 }
 function saveAndRefresh(){saveInvoices();updateInvoiceCount();updateWorkflowCounts();renderInvoiceList();["pending","partial","ready","under","completed","cancelled"].forEach(renderStatusList);}
 
