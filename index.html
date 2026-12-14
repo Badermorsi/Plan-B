@@ -87,6 +87,14 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 .modal-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:12px}
 .copy-status{min-height:18px;margin-top:8px;text-align:right;font-size:12px;color:var(--primary);font-weight:700}
 
+
+.status-pill{display:inline-block;padding:5px 9px;border-radius:20px;background:#edf2ef;color:#36544a;font-size:11px;font-weight:800;white-space:nowrap}
+.status-pending{background:#fff5df;color:#805500}.status-ready{background:#e8f2ff;color:#24528a}.status-under{background:#f0eaff;color:#5a3a91}.status-completed{background:#e4f5eb;color:#17633c}.status-cancelled{background:#fff0ef;color:#a32620}
+.workflow-actions{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}.workflow-actions .icon-btn{flex:0 0 34px}
+.prepare-scan{width:100%;min-width:220px;padding:10px;border:1px solid #cbd8d2;border-radius:8px;font-size:14px}
+.prepared-row{background:#f0faf4}.prepared-check{color:#176b5b;font-weight:800}
+.tabs{flex-wrap:wrap}
+
 .icon-btn:hover{filter:brightness(.95)}
 .action-heading{white-space:nowrap}
 @media(max-width:1100px){.customer-grid{grid-template-columns:repeat(3,minmax(140px,1fr))}}
@@ -106,13 +114,16 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
   <p class="subtitle">Backup invoice system · APG Master item database</p>
 </header>
 
-<nav class="tabs" aria-label="Main tabs">
-  <button class="tab active" data-tab="create">Create Invoice</button>
-  <button class="tab" data-tab="invoices">Invoice List <span id="invoiceCount"></span></button>
+<nav class="tabs" aria-label="Order workflow tabs">
+  <button class="tab active" data-tab="invoices">Invoice List <span id="invoiceCount"></span></button>
+  <button class="tab" data-tab="pending">Pending <span id="pendingCount"></span></button>
+  <button class="tab" data-tab="ready">Ready for Delivery <span id="readyCount"></span></button>
+  <button class="tab" data-tab="under">Under Delivery <span id="underCount"></span></button>
+  <button class="tab" data-tab="completed">Completed <span id="completedCount"></span></button>
+  <button class="tab" data-tab="cancelled">Cancelled <span id="cancelledCount"></span></button>
 </nav>
 
-<main>
-<section id="createPanel" class="panel active">
+<main><section id="createPanel" class="panel">
 <div id="createInvoiceLanding" class="card" style="min-height:58vh;display:flex;align-items:center;justify-content:center;text-align:center">
   <div>
     <h2 style="font-size:24px;margin-bottom:18px">Create a New Invoice</h2>
@@ -166,39 +177,63 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
   </div>
   <p class="notice">Search using SKU, item name, or barcode. A barcode scanner that types into the search field and sends Enter is supported. Invoice records are saved in this browser on this device.</p>
 </div>
-</section>
-
-<section id="invoicesPanel" class="panel">
+</section><section id="invoicesPanel" class="panel active">
 <div class="card">
-  <div class="section-heading"><h2>Invoice List</h2><span id="invoiceListStatus" class="status"></span></div>
-  <div class="table-wrap">
-    <table class="invoice-table">
-      <thead><tr>
-        <th>Invoice No.</th><th>Date</th><th>Customer Name</th><th>Customer Number</th>
-        <th>Items</th><th>Total Amount</th><th class="action-heading">Actions</th>
-      </tr></thead>
-      <tbody id="invoiceListRows"></tbody>
-    </table>
-  </div>
+  <div class="section-heading"><h2>Invoice List</h2><button id="newInvoiceBtn" class="primary-btn" type="button">+ Create Invoice</button></div>
+  <div class="table-wrap"><table class="invoice-table"><thead><tr>
+    <th>Invoice No.</th><th>Date</th><th>Customer Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Status</th><th class="action-heading">Actions</th>
+  </tr></thead><tbody id="invoiceListRows"></tbody></table></div>
   <div id="invoiceEmpty" class="empty-state">No invoices created yet.</div>
-</div>
-</section>
-
-<section id="detailPanel" class="panel">
-<div class="card">
-  <div class="detail-head">
-    <div><h2 id="detailTitle">Invoice details</h2><div id="detailMeta" class="detail-meta"></div></div>
-    <button id="backToInvoices" class="secondary-btn">← Back to Invoice List</button>
-  </div>
-  <div class="table-wrap">
-    <table><thead><tr>
-      <th>SKU</th><th>Item Name</th><th>Quantity</th><th>Retail Total</th><th>VAT %</th><th>Price with VAT Total</th>
-    </tr></thead><tbody id="detailRows"></tbody></table>
-  </div>
-  <div class="detail-total"><span>Total amount:</span><span id="detailTotal">0.00 AED</span></div>
-</div>
-</section>
-</main>
+</div></section><section id="pendingPanel" class="panel"><div class="card">
+<div class="section-heading"><h2>Pending</h2><span class="status" id="pendingListStatus"></span></div>
+<div class="table-wrap"><table class="invoice-table"><thead><tr>
+<th>Invoice No.</th><th>Date</th><th>Customer Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Driver</th><th class="action-heading">Actions</th>
+</tr></thead><tbody id="pendingRows"></tbody></table></div>
+<div id="pendingEmpty" class="empty-state">No orders in this stage.</div>
+</div></section><section id="readyPanel" class="panel"><div class="card">
+<div class="section-heading"><h2>Ready for Delivery</h2><span class="status" id="readyListStatus"></span></div>
+<div class="table-wrap"><table class="invoice-table"><thead><tr>
+<th>Invoice No.</th><th>Date</th><th>Customer Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Driver</th><th class="action-heading">Actions</th>
+</tr></thead><tbody id="readyRows"></tbody></table></div>
+<div id="readyEmpty" class="empty-state">No orders in this stage.</div>
+</div></section><section id="underPanel" class="panel"><div class="card">
+<div class="section-heading"><h2>Under Delivery</h2><span class="status" id="underListStatus"></span></div>
+<div class="table-wrap"><table class="invoice-table"><thead><tr>
+<th>Invoice No.</th><th>Date</th><th>Customer Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Driver</th><th class="action-heading">Actions</th>
+</tr></thead><tbody id="underRows"></tbody></table></div>
+<div id="underEmpty" class="empty-state">No orders in this stage.</div>
+</div></section><section id="completedPanel" class="panel"><div class="card">
+<div class="section-heading"><h2>Completed</h2><span class="status" id="completedListStatus"></span></div>
+<div class="table-wrap"><table class="invoice-table"><thead><tr>
+<th>Invoice No.</th><th>Date</th><th>Customer Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Driver</th><th class="action-heading">Actions</th>
+</tr></thead><tbody id="completedRows"></tbody></table></div>
+<div id="completedEmpty" class="empty-state">No orders in this stage.</div>
+</div></section><section id="cancelledPanel" class="panel"><div class="card">
+<div class="section-heading"><h2>Cancelled</h2><span class="status" id="cancelledListStatus"></span></div>
+<div class="table-wrap"><table class="invoice-table"><thead><tr>
+<th>Invoice No.</th><th>Date</th><th>Customer Name</th><th>Customer Number</th><th>Items</th><th>Total Amount</th><th>Driver</th><th class="action-heading">Actions</th>
+</tr></thead><tbody id="cancelledRows"></tbody></table></div>
+<div id="cancelledEmpty" class="empty-state">No orders in this stage.</div>
+</div></section><section id="preparePanel" class="panel"><div class="card">
+  <div class="detail-head"><div><h2 id="prepareTitle">Prepare Order</h2><div id="prepareMeta" class="detail-meta"></div></div><button id="backFromPrepare" class="secondary-btn" type="button">← Back to Pending</button></div>
+  <div class="notice" style="margin:0 0 14px">Scan the barcode or search by SKU / item name. Enter the prepared quantity and press + to confirm each item. Every invoice item and quantity must match before preparation can be completed.</div>
+  <div class="table-wrap"><table><thead><tr><th>Scan barcode / SKU / Item name</th><th>Matched item</th><th>Quantity</th><th>Confirm</th></tr></thead><tbody id="prepareRows"></tbody></table></div>
+  <div id="prepareStatus" class="status" style="margin-top:12px"></div>
+  <div class="actions"><button id="finishPrepareBtn" class="primary-btn" type="button" disabled>Prepare Order</button></div>
+</div></section><section id="completePanel" class="panel"><div class="card">
+  <div class="detail-head"><div><h2 id="completeTitle">Complete Order</h2><div id="completeMeta" class="detail-meta"></div></div><button id="backFromComplete" class="secondary-btn" type="button">← Back to Under Delivery</button></div>
+  <div class="customer-section"><h3>Delivery details</h3><div class="customer-grid" style="grid-template-columns:repeat(2,minmax(180px,1fr))">
+    <div class="field"><label for="completePayment">Payment Method</label><select id="completePayment" style="width:100%;padding:11px;border:1px solid #cbd8d2;border-radius:8px;font-size:14px;background:white"><option value="">Choose payment method</option><option>Cash</option><option>Visa</option><option>Payby</option><option>Online</option></select></div>
+    <div class="field"><label for="completeDriver">Driver Name</label><input id="completeDriver" type="text" placeholder="Enter driver name"></div>
+  </div></div>
+  <div class="table-wrap"><table><thead><tr><th>SKU</th><th>Item Name</th><th>Quantity</th><th>Retail Total</th><th>VAT %</th><th>Price with VAT Total</th></tr></thead><tbody id="completeRows"></tbody></table></div>
+  <div class="detail-total"><span>Total amount:</span><span id="completeTotal">0.00 AED</span></div>
+  <div class="actions"><button id="completeOrderBtn" class="primary-btn" type="button">Complete Order</button></div>
+</div></section><section id="detailPanel" class="panel"><div class="card">
+<div class="detail-head"><div><h2 id="detailTitle">Invoice details</h2><div id="detailMeta" class="detail-meta"></div></div><button id="backToInvoices" class="secondary-btn">← Back to Invoice List</button></div>
+<div class="table-wrap"><table><thead><tr><th>SKU</th><th>Item Name</th><th>Quantity</th><th>Retail Total</th><th>VAT %</th><th>Price with VAT Total</th></tr></thead><tbody id="detailRows"></tbody></table></div>
+<div class="detail-total"><span>Total amount:</span><span id="detailTotal">0.00 AED</span></div>
+</div></section></main>
 </div>
 
 
@@ -215,6 +250,10 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
       <button id="closeOrderTextBottom" class="secondary-btn" type="button">Close</button>
     </div>
     <div id="copyOrderStatus" class="copy-status" aria-live="polite"></div>
+    <div id="dispatchControls" style="display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
+      <div class="field"><label for="dispatchDriver">Driver Name *</label><input id="dispatchDriver" type="text" placeholder="Enter driver name" style="width:100%;padding:11px;border:1px solid #cbd8d2;border-radius:8px;font-size:14px"></div>
+      <div class="modal-actions"><button id="dispatchOrderBtn" class="primary-btn" type="button">Dispatch Order</button></div>
+    </div>
   </div>
 </div>
 
@@ -230,6 +269,11 @@ let invoiceLines=[];
 let invoices=loadInvoices();
 let editingInvoiceNumber=null;
 let activeDropdownIndex=null;
+let preparingInvoiceNumber=null;
+let prepareRows=[];
+let orderTextInvoiceNumber=null;
+let orderTextCopied=false;
+let completingInvoiceNumber=null;
 
 const $=id=>document.getElementById(id);
 const money=value=>Number(value||0).toLocaleString("en-AE",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -238,7 +282,7 @@ const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","
 function loadInvoices(){
   try{
     const saved=JSON.parse(localStorage.getItem(INVOICES_KEY)||"[]");
-    return Array.isArray(saved)?saved:[];
+    return Array.isArray(saved)?saved.map(invoice=>({...invoice,status:invoice.status||"pending",driverName:invoice.driverName||""})):[];
   }catch(error){console.error(error);return[];}
 }
 function saveInvoices(){localStorage.setItem(INVOICES_KEY,JSON.stringify(invoices));}
@@ -279,13 +323,19 @@ async function loadDatabase(){
 function showTab(tabName){
   closeAllSuggestions();
   document.querySelectorAll(".tab").forEach(button=>button.classList.toggle("active",button.dataset.tab===tabName));
-  $("createPanel").classList.toggle("active",tabName==="create");
-  $("invoicesPanel").classList.toggle("active",tabName==="invoices");
-  $("detailPanel").classList.toggle("active",tabName==="detail");
+  ["create","invoices","pending","ready","under","completed","cancelled","prepare","complete","detail"].forEach(name=>{
+    const panel=$(name+"Panel");if(panel)panel.classList.toggle("active",name===tabName);
+  });
   if(tabName==="invoices")renderInvoiceList();
+  if(["pending","ready","under","completed","cancelled"].includes(tabName))renderStatusList(tabName);
 }
 document.querySelectorAll(".tab").forEach(button=>button.addEventListener("click",()=>showTab(button.dataset.tab)));
 $("backToInvoices").addEventListener("click",()=>showTab("invoices"));
+$("newInvoiceBtn").addEventListener("click",()=>{
+  resetInvoiceForm();$("createInvoiceLanding").style.display="none";$("invoiceEditorCard").style.display="block";showTab("create");
+});
+$("backFromPrepare").addEventListener("click",()=>showTab("pending"));
+$("backFromComplete").addEventListener("click",()=>showTab("under"));
 $("openCreateInvoiceBtn").addEventListener("click",()=>{
   $("createInvoiceLanding").style.display="none";
   $("invoiceEditorCard").style.display="block";
@@ -538,12 +588,12 @@ function createInvoice(){
     alert("Invoice "+editingInvoiceNumber+" updated successfully.");
   }else{
     const invoice={
-      number:nextInvoiceNumber(),createdAt:new Date().toISOString(),...customer,
+      number:nextInvoiceNumber(),createdAt:new Date().toISOString(),status:"pending",driverName:"",...customer,
       lines,total:lines.reduce((sum,line)=>sum+line.priceVatTotal,0)
     };
     invoices.unshift(invoice);
     try{saveInvoices();}catch(error){invoices.shift();alert("Could not save invoice. Browser storage may be full or disabled.");console.error(error);return;}
-    alert("Invoice "+invoice.number+" created successfully.");
+    alert("Invoice "+invoice.number+" created successfully. It is now in Pending.");
   }
   resetInvoiceForm();updateInvoiceCount();renderInvoiceList();showTab("invoices");
 }
@@ -554,35 +604,60 @@ $("cancelEditBtn").addEventListener("click",()=>{
 });
 
 function updateInvoiceCount(){$("invoiceCount").textContent=invoices.length?`(${invoices.length})`:"";}
-function renderInvoiceList(){
-  const tbody=$("invoiceListRows");
-  tbody.innerHTML="";
-  $("invoiceEmpty").style.display=invoices.length?"none":"block";
-  invoices.forEach(invoice=>{
-    const tr=document.createElement("tr");
-    tr.innerHTML=`
-      <td><button class="invoice-link" type="button" data-invoice="${escapeHtml(invoice.number)}">${escapeHtml(invoice.number)}</button></td>
-      <td>${escapeHtml(formatDate(invoice.createdAt))}</td>
-      <td>${escapeHtml(invoice.customerName||"—")}</td>
-      <td>${escapeHtml(invoice.customerNumber||"—")}</td>
-      <td>${invoice.lines.length}</td>
-      <td>${money(invoice.total)} AED</td>
-      <td><div class="row-actions">
-        <button class="icon-btn edit-btn" type="button" title="Edit" aria-label="Edit invoice" data-edit="${escapeHtml(invoice.number)}">✎</button>
-        <button class="icon-btn order-text-btn" type="button" title="Order text" aria-label="Order text for WhatsApp" data-order-text="${escapeHtml(invoice.number)}">📝</button>
-        <button class="icon-btn print-btn" type="button" title="Print" aria-label="Print invoice" data-print="${escapeHtml(invoice.number)}">⎙</button>
-        <button class="icon-btn delete-btn" type="button" title="Cancel" aria-label="Cancel invoice" data-delete="${escapeHtml(invoice.number)}">✕</button>
-      </div></td>`;
-    tbody.appendChild(tr);
-  });
-  tbody.querySelectorAll("[data-invoice]").forEach(button=>button.addEventListener("click",()=>openInvoice(button.dataset.invoice)));
-  tbody.querySelectorAll("[data-edit]").forEach(button=>button.addEventListener("click",()=>editInvoice(button.dataset.edit)));
-  tbody.querySelectorAll("[data-delete]").forEach(button=>button.addEventListener("click",()=>deleteInvoice(button.dataset.delete)));
-  tbody.querySelectorAll("[data-print]").forEach(button=>button.addEventListener("click",()=>printInvoice(button.dataset.print)));
-  tbody.querySelectorAll("[data-order-text]").forEach(button=>button.addEventListener("click",()=>showOrderText(button.dataset.orderText)));
-  $("invoiceListStatus").textContent=`${invoices.length} saved invoice${invoices.length===1?"":"s"}`;
-  updateInvoiceCount();
+function statusLabel(status){
+  return ({pending:"Pending",ready:"Ready for Delivery",under:"Under Delivery",completed:"Completed",cancelled:"Cancelled"})[status]||"Pending";
 }
+function statusClass(status){return "status-"+({pending:"pending",ready:"ready",under:"under",completed:"completed",cancelled:"cancelled"}[status]||"pending");}
+function actionButtons(invoice,stage){
+  const n=escapeHtml(invoice.number);
+  let buttons='';
+  if(stage==="pending")buttons+=`<button class="icon-btn edit-btn" type="button" title="Edit" aria-label="Edit" data-edit="${n}">✎</button>`;
+  if(stage==="pending")buttons+=`<button class="icon-btn" style="background:#eaf3f0;color:var(--primary)" type="button" title="Prepare" aria-label="Prepare" data-prepare="${n}">✓</button>`;
+  if(["all","ready","pending"].includes(stage))buttons+=`<button class="icon-btn order-text-btn" type="button" title="Order text" aria-label="Order text" data-order-text="${n}">📝</button>`;
+  if(stage==="under")buttons+=`<button class="icon-btn" style="background:#e4f5eb;color:#17633c" type="button" title="Complete" aria-label="Complete" data-complete="${n}">✓</button>`;
+  if(stage!=="completed"&&stage!=="cancelled")buttons+=`<button class="icon-btn delete-btn" type="button" title="Cancel" aria-label="Cancel" data-cancel="${n}">✕</button>`;
+  buttons+=`<button class="icon-btn print-btn" type="button" title="Print" aria-label="Print" data-print="${n}">⎙</button>`;
+  return `<div class="workflow-actions">${buttons}</div>`;
+}
+function bindWorkflowActions(tbody){
+  tbody.querySelectorAll("[data-invoice]").forEach(b=>b.addEventListener("click",()=>openInvoice(b.dataset.invoice)));
+  tbody.querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",()=>editInvoice(b.dataset.edit)));
+  tbody.querySelectorAll("[data-prepare]").forEach(b=>b.addEventListener("click",()=>startPrepare(b.dataset.prepare)));
+  tbody.querySelectorAll("[data-order-text]").forEach(b=>b.addEventListener("click",()=>showOrderText(b.dataset.orderText)));
+  tbody.querySelectorAll("[data-complete]").forEach(b=>b.addEventListener("click",()=>startComplete(b.dataset.complete)));
+  tbody.querySelectorAll("[data-cancel]").forEach(b=>b.addEventListener("click",()=>cancelInvoice(b.dataset.cancel)));
+  tbody.querySelectorAll("[data-print]").forEach(b=>b.addEventListener("click",()=>printInvoice(b.dataset.print)));
+}
+function invoiceRow(invoice,stage,showStatus=false){
+  const n=escapeHtml(invoice.number);
+  return `<tr>
+    <td><button class="invoice-link" type="button" data-invoice="${n}">${n}</button></td>
+    <td>${escapeHtml(formatDate(invoice.createdAt))}</td><td>${escapeHtml(invoice.customerName||"—")}</td>
+    <td>${escapeHtml(invoice.customerNumber||"—")}</td><td>${(invoice.lines||[]).length}</td><td>${money(invoice.total)} AED</td>
+    ${showStatus?`<td><span class="status-pill ${statusClass(invoice.status)}">${statusLabel(invoice.status)}</span></td>`:`<td>${escapeHtml(invoice.driverName||"—")}</td>`}
+    <td>${actionButtons(invoice,stage)}</td></tr>`;
+}
+function renderInvoiceList(){
+  const tbody=$("invoiceListRows");tbody.innerHTML="";
+  $("invoiceEmpty").style.display=invoices.length?"none":"block";
+  tbody.innerHTML=invoices.map(invoice=>invoiceRow(invoice,"all",true)).join("");
+  bindWorkflowActions(tbody);updateInvoiceCount();updateWorkflowCounts();
+}
+function renderStatusList(stage){
+  const map={pending:"pending",ready:"ready",under:"under",completed:"completed",cancelled:"cancelled"};
+  const rows=$(map[stage]+"Rows");if(!rows)return;
+  const list=invoices.filter(invoice=>(invoice.status||"pending")===stage);
+  rows.innerHTML=list.map(invoice=>invoiceRow(invoice,stage,false)).join("");
+  $(map[stage]+"Empty").style.display=list.length?"none":"block";
+  $(map[stage]+"ListStatus").textContent=list.length+" order"+(list.length===1?"":"s");
+  bindWorkflowActions(rows);updateWorkflowCounts();
+}
+function updateWorkflowCounts(){
+  const counts={pending:0,ready:0,under:0,completed:0,cancelled:0};
+  invoices.forEach(i=>{const s=i.status||"pending";if(counts[s]!==undefined)counts[s]++;});
+  Object.entries(counts).forEach(([s,count])=>{const el=$(s+"Count");if(el)el.textContent=count?`(${count})`:"";});
+}
+function saveAndRefresh(){saveInvoices();updateInvoiceCount();updateWorkflowCounts();renderInvoiceList();["pending","ready","under","completed","cancelled"].forEach(renderStatusList);}
 
 function editInvoice(number){
   const invoice=invoices.find(entry=>entry.number===number);
@@ -610,16 +685,12 @@ function editInvoice(number){
   $("cancelEditBtn").style.display="inline-block";
   renderInvoiceRows();showTab("create");window.scrollTo({top:0,behavior:"smooth"});
 }
-function deleteInvoice(number){
-  const invoice=invoices.find(entry=>entry.number===number);
-  if(!invoice)return;
-  if(!confirm("Are you sure you want to delete invoice "+number+"?\n\nCustomer: "+(invoice.customerName||"Not recorded")+"\nTotal: "+money(invoice.total)+" AED\n\nThis action cannot be undone."))return;
-  const old=[...invoices];
-  invoices=invoices.filter(entry=>entry.number!==number);
-  try{saveInvoices();}catch(error){invoices=old;alert("Could not delete invoice. Please check browser storage.");console.error(error);return;}
-  renderInvoiceList();alert("Invoice "+number+" deleted.");
+function cancelInvoice(number){
+  const invoice=invoices.find(entry=>entry.number===number);if(!invoice)return;
+  if(!confirm("Cancel order "+number+"? It will move to the Cancelled tab."))return;
+  const old=invoice.status;invoice.status="cancelled";invoice.cancelledAt=new Date().toISOString();
+  try{saveAndRefresh();}catch(error){invoice.status=old;alert("Could not update order status. Please check browser storage.");console.error(error);}
 }
-
 
 function buildOrderText(invoice){
   const lines = [
@@ -638,39 +709,125 @@ function buildOrderText(invoice){
 }
 
 function showOrderText(number){
-  const invoice=invoices.find(entry=>entry.number===number);
-  if(!invoice)return;
+  const invoice=invoices.find(entry=>entry.number===number);if(!invoice)return;
+  orderTextInvoiceNumber=number;orderTextCopied=false;
   $("orderTextContent").value=buildOrderText(invoice);
-  $("copyOrderStatus").textContent="";
-  $("orderTextModal").style.display="flex";
-  $("orderTextContent").focus();
-  $("orderTextContent").select();
+  $("copyOrderStatus").textContent="";$("dispatchControls").style.display="none";$("dispatchDriver").value="";
+  $("dispatchOrderBtn").disabled=(invoice.status!=="ready");
+  $("copyOrderText").style.display="inline-block";
+  $("orderTextModal").style.display="flex";$("orderTextContent").focus();$("orderTextContent").select();
 }
-
-function closeOrderTextModal(){
-  $("orderTextModal").style.display="none";
-}
+function closeOrderTextModal(){$("orderTextModal").style.display="none";orderTextInvoiceNumber=null;}
 $("closeOrderText").addEventListener("click",closeOrderTextModal);
 $("closeOrderTextBottom").addEventListener("click",closeOrderTextModal);
-$("orderTextModal").addEventListener("click",event=>{
-  if(event.target===$("orderTextModal"))closeOrderTextModal();
-});
-document.addEventListener("keydown",event=>{
-  if(event.key==="Escape" && $("orderTextModal").style.display==="flex")closeOrderTextModal();
-});
+$("orderTextModal").addEventListener("click",event=>{if(event.target===$("orderTextModal"))closeOrderTextModal();});
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&$("orderTextModal").style.display==="flex")closeOrderTextModal();});
 $("copyOrderText").addEventListener("click",async()=>{
-  const field=$("orderTextContent");
-  field.focus();
-  field.select();
-  try{
-    await navigator.clipboard.writeText(field.value);
-    $("copyOrderStatus").textContent="Copied! Paste it into WhatsApp.";
-  }catch(error){
-    const copied=document.execCommand("copy");
-    $("copyOrderStatus").textContent=copied
-      ?"Copied! Paste it into WhatsApp."
-      :"Text selected. Press Ctrl+C to copy.";
+  const field=$("orderTextContent");field.focus();field.select();let copied=false;
+  try{await navigator.clipboard.writeText(field.value);copied=true;}catch(error){copied=document.execCommand("copy");}
+  if(copied){orderTextCopied=true;
+    const current=invoices.find(i=>i.number===orderTextInvoiceNumber);
+    if(current&&current.status==="ready"){$("copyOrderStatus").textContent="Copied! Now enter the driver name and dispatch.";$("dispatchControls").style.display="block";$("dispatchDriver").focus();}
+    else{$("copyOrderStatus").textContent="Copied! This order must be prepared and moved to Ready for Delivery before dispatch.";}
   }
+  else $("copyOrderStatus").textContent="Text selected. Press Ctrl+C to copy, then enter driver name.";
+});
+$("dispatchOrderBtn").addEventListener("click",()=>{
+  const name=$("dispatchDriver").value.trim();if(!orderTextCopied){alert("Please copy the order text first.");return;}
+  if(!name){alert("Please enter the driver name.");$("dispatchDriver").focus();return;}
+  const invoice=invoices.find(i=>i.number===orderTextInvoiceNumber);if(!invoice)return;
+  invoice.driverName=name;invoice.status="under";invoice.dispatchedAt=new Date().toISOString();
+  try{saveAndRefresh();closeOrderTextModal();showTab("under");alert("Order "+invoice.number+" dispatched to "+name+".");}
+  catch(error){alert("Could not dispatch order. Please check browser storage.");console.error(error);}
+});
+
+// Preparation: scan/select each item, confirm with +, and validate SKU and exact quantities.
+function startPrepare(number){
+  const invoice=invoices.find(i=>i.number===number);if(!invoice)return;
+  preparingInvoiceNumber=number;prepareRows=[{item:null,query:"",quantity:1,confirmed:false}];
+  $("prepareTitle").textContent="Prepare Order – "+number;
+  $("prepareMeta").innerHTML="Customer: "+escapeHtml(invoice.customerName||"—")+" · Invoice items: "+invoice.lines.length+" · Total: "+money(invoice.total)+" AED";
+  $("prepareStatus").textContent="Scan or search each item, enter quantity, then press + to confirm.";
+  renderPrepareRows();showTab("prepare");
+}
+function renderPrepareRows(){
+  const tbody=$("prepareRows");tbody.innerHTML="";
+  prepareRows.forEach((row,index)=>{
+    const tr=document.createElement("tr");if(row.confirmed)tr.className="prepared-row";
+    tr.innerHTML=`<td><input class="prepare-scan" data-prepare-search="${index}" value="${escapeHtml(row.item?row.item.sku:row.query)}" placeholder="Scan barcode or enter SKU / item name" ${row.confirmed?"disabled":""}></td>
+      <td class="item-name">${row.item?escapeHtml(row.item.name):"—"}</td>
+      <td><input type="number" min="1" step="1" value="${Math.max(1,Number(row.quantity)||1)}" data-prepare-qty="${index}" ${!row.item||row.confirmed?"disabled":""} style="width:85px;padding:9px;border:1px solid #cbd8d2;border-radius:8px"></td>
+      <td>${row.confirmed?'<span class="prepared-check">✓ Prepared</span>':`<button class="add-btn" type="button" data-confirm-prepare="${index}" ${row.item?"":"disabled"}>+</button>`}</td>`;
+    tbody.appendChild(tr);
+  });
+  tbody.querySelectorAll("[data-prepare-search]").forEach(input=>{
+    input.addEventListener("input",onPrepareSearchInput);
+    input.addEventListener("keydown",onPrepareSearchKeydown);
+  });
+  tbody.querySelectorAll("[data-prepare-qty]").forEach(input=>input.addEventListener("change",e=>{
+    const i=Number(e.currentTarget.dataset.prepareQty);prepareRows[i].quantity=Math.max(1,Math.floor(Number(e.currentTarget.value)||1));
+  }));
+  tbody.querySelectorAll("[data-confirm-prepare]").forEach(button=>button.addEventListener("click",()=>confirmPreparedItem(Number(button.dataset.confirmPrepare))));
+  updatePrepareCompletion();
+}
+function onPrepareSearchInput(event){
+  const input=event.currentTarget,index=Number(input.dataset.prepareSearch),query=input.value;
+  prepareRows[index].query=query;prepareRows[index].item=null;closeAllSuggestions();
+  const matches=searchItems(query);if(!query.trim()||!matches.length){renderPrepareRowsKeepFocus(index,query);return;}
+  const dropdown=document.createElement("div");dropdown.className="suggestions";dropdown.id="suggestions-prepare-"+index;
+  dropdown.innerHTML=matches.map((item,i)=>`<button type="button" class="suggestion" data-prepare-match="${i}"><strong>${escapeHtml(item.sku)} · ${escapeHtml(item.name)}</strong><small>Barcode / SKU match</small></button>`).join("");
+  document.body.appendChild(dropdown);const rect=input.getBoundingClientRect();dropdown.style.display="block";dropdown.style.left=rect.left+"px";dropdown.style.top=(rect.bottom+4)+"px";dropdown.style.width=rect.width+"px";dropdown.style.maxHeight="260px";dropdown.style.overflowY="auto";
+  dropdown.querySelectorAll("[data-prepare-match]").forEach((b,i)=>b.addEventListener("click",()=>{prepareRows[index].item=matches[i];prepareRows[index].query=matches[i].sku;closeAllSuggestions();renderPrepareRows();const q=$("prepareRows").querySelector(`[data-prepare-qty="${index}"]`);if(q)q.focus();}));
+}
+function renderPrepareRowsKeepFocus(index,query){renderPrepareRows();const input=$("prepareRows").querySelector(`[data-prepare-search="${index}"]`);if(input){input.value=query;input.focus();input.setSelectionRange(query.length,query.length);}}
+function onPrepareSearchKeydown(event){
+  if(event.key!=="Enter")return;event.preventDefault();const index=Number(event.currentTarget.dataset.prepareSearch),query=event.currentTarget.value.trim();
+  const barcodes=findExactBarcode(query);let match=barcodes.length===1?barcodes[0]:items.find(i=>i.sku.toLowerCase()===query.toLowerCase());
+  if(!match){const results=searchItems(query);if(results.length===1)match=results[0];}
+  if(match){prepareRows[index].item=match;prepareRows[index].query=match.sku;closeAllSuggestions();renderPrepareRows();const q=$("prepareRows").querySelector(`[data-prepare-qty="${index}"]`);if(q)q.focus();}
+}
+function expectedQuantityMap(invoice){const map={};invoice.lines.forEach(line=>{const key=String(line.sku).trim().toLowerCase();map[key]=(map[key]||0)+Math.max(1,Number(line.quantity)||1);});return map;}
+function confirmedQuantityMap(){const map={};prepareRows.filter(r=>r.confirmed).forEach(r=>{const key=String(r.item.sku).trim().toLowerCase();map[key]=(map[key]||0)+r.quantity;});return map;}
+function confirmPreparedItem(index){
+  const invoice=invoices.find(i=>i.number===preparingInvoiceNumber),row=prepareRows[index];if(!invoice||!row)return;
+  if(!row.item){alert("Item does not match the invoice. The scanned code or search did not match an item in the order.");return;}
+  const expected=expectedQuantityMap(invoice),key=String(row.item.sku).trim().toLowerCase();
+  if(!Object.prototype.hasOwnProperty.call(expected,key)){alert("Item does not match the invoice. This item is not in the order.");return;}
+  const confirmed=confirmedQuantityMap(),already=confirmed[key]||0,qty=Math.max(1,Math.floor(Number(row.quantity)||1));
+  if(already+qty>expected[key]){alert("Item does not match the invoice quantity. Ordered: "+expected[key]+", already prepared: "+already+", entered: "+qty+".");return;}
+  row.quantity=qty;row.confirmed=true;
+  if(prepareRows.every(r=>r.confirmed))prepareRows.push({item:null,query:"",quantity:1,confirmed:false});
+  $("prepareStatus").textContent="Item confirmed. Continue scanning the next item.";renderPrepareRows();
+}
+function updatePrepareCompletion(){
+  const invoice=invoices.find(i=>i.number===preparingInvoiceNumber);if(!invoice){$("finishPrepareBtn").disabled=true;return;}
+  const expected=expectedQuantityMap(invoice),actual=confirmedQuantityMap();
+  const complete=Object.keys(expected).every(k=>(actual[k]||0)===expected[k])&&Object.keys(actual).every(k=>expected[k]===actual[k]);
+  $("finishPrepareBtn").disabled=!complete;
+  if(complete)$("prepareStatus").textContent="All invoice items and quantities match. You can prepare this order.";
+}
+$("finishPrepareBtn").addEventListener("click",()=>{
+  const invoice=invoices.find(i=>i.number===preparingInvoiceNumber);if(!invoice||$("finishPrepareBtn").disabled)return;
+  invoice.status="ready";invoice.preparedAt=new Date().toISOString();invoice.preparedItems=prepareRows.filter(r=>r.confirmed).map(r=>({sku:r.item.sku,name:r.item.name,quantity:r.quantity}));
+  try{saveAndRefresh();showTab("ready");alert("Order "+invoice.number+" is Ready for Delivery.");}catch(error){alert("Could not update order status.");console.error(error);}
+});
+
+// Completion view: only payment method and driver name are editable.
+function startComplete(number){
+  const invoice=invoices.find(i=>i.number===number);if(!invoice)return;completingInvoiceNumber=number;
+  $("completeTitle").textContent="Complete Order – "+number;
+  $("completeMeta").innerHTML="Customer: "+escapeHtml(invoice.customerName||"—")+" · Driver: "+escapeHtml(invoice.driverName||"—")+" · Date: "+escapeHtml(formatDate(invoice.createdAt));
+  $("completePayment").value=invoice.paymentMethod||"";$("completeDriver").value=invoice.driverName||"";
+  $("completeRows").innerHTML=invoice.lines.map(line=>{const q=Math.max(1,Number(line.quantity)||1);return `<tr><td>${escapeHtml(line.sku)}</td><td class="item-name">${escapeHtml(line.name)}</td><td>${q}</td><td>${money(line.retailTotal??line.retail*q)}</td><td>${money(line.vat)}%</td><td>${money(line.priceVatTotal??line.priceVat*q)}</td></tr>`;}).join("");
+  $("completeTotal").textContent=money(invoice.total)+" AED";showTab("complete");
+}
+$("completeOrderBtn").addEventListener("click",()=>{
+  const invoice=invoices.find(i=>i.number===completingInvoiceNumber);if(!invoice)return;
+  const driver=$("completeDriver").value.trim(),payment=$("completePayment").value;
+  if(!driver){alert("Please enter the driver name.");$("completeDriver").focus();return;}
+  if(!payment){alert("Please select the payment method.");$("completePayment").focus();return;}
+  invoice.driverName=driver;invoice.paymentMethod=payment;invoice.status="completed";invoice.completedAt=new Date().toISOString();
+  try{saveAndRefresh();showTab("completed");alert("Order "+invoice.number+" marked as Completed.");}catch(error){alert("Could not complete order.");console.error(error);}
 });
 
 function printInvoice(number){
@@ -793,6 +950,8 @@ function openInvoice(number){
     "Area Name: "+escapeHtml(invoice.areaName||"—"),
     "Building No.: "+escapeHtml(invoice.buildingNumber||"—"),
     "Payment Method: "+escapeHtml(invoice.paymentMethod||"—"),
+    "Order Status: "+escapeHtml(statusLabel(invoice.status||"pending")),
+    "Driver Name: "+escapeHtml(invoice.driverName||"—"),
     "Notes: "+escapeHtml(invoice.notes||"—"),
     location
   ].join("<br>");
@@ -826,6 +985,7 @@ window.addEventListener("resize",()=>{
 invoiceLines=[createBlankLine()];
 renderInvoiceRows();
 updateInvoiceCount();
+updateWorkflowCounts();
 loadDatabase();
 </script>
 </body>
