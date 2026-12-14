@@ -393,6 +393,16 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
   </div>
 </div>
 
+<div id="pendingItemsModal" class="modal-backdrop" style="display:none" role="dialog" aria-modal="true" aria-labelledby="pendingItemsTitle">
+  <div class="order-text-modal">
+    <div class="modal-heading"><h2 id="pendingItemsTitle">Unconfirmed items</h2></div>
+    <p class="modal-hint">These items have not been confirmed with the + button:</p>
+    <div id="pendingItemsNames" style="white-space:pre-line;background:#f7faf8;border:1px solid #e2ebe6;border-radius:10px;padding:12px;font-weight:700;color:#263b33;max-height:180px;overflow:auto"></div>
+    <p class="modal-hint">Do you want to add or remove these items? You will need to click Create / Update Invoice again afterwards.</p>
+    <div class="modal-actions"><button id="pendingNoBtn" class="secondary-btn" type="button">No</button><button id="pendingYesBtn" class="primary-btn" type="button">Yes</button></div>
+  </div>
+</div>
+
 <div id="orderTextModal" class="modal-backdrop" style="display:none" role="dialog" aria-modal="true" aria-labelledby="orderTextTitle">
   <div class="order-text-modal">
     <div class="modal-heading">
@@ -593,14 +603,15 @@ function renderInvoiceRows(){
             value="${item?escapeHtml(item.sku):escapeHtml(line.query||"")}" data-index="${index}">
         </div>
       </td>
-      <td class="data-cell item-name ${(item&&line.committed)?"":"empty-value"}">${item&&line.committed?escapeHtml(item.name):"—"}</td>
+      <td class="data-cell item-name ${item?"":"empty-value"}">${item?escapeHtml(item.name):"—"}</td>
       <td><input type="number" class="quantity-input" data-quantity="${index}" min="1" step="1"
-        value="${quantity}" ${item&&line.committed?"":"disabled"} style="width:80px;padding:9px;border:1px solid #cbd8d2;border-radius:8px"></td>
-      <td class="data-cell">${item&&line.committed?money(item.retail*quantity):"—"}</td>
-      <td class="data-cell">${item&&line.committed?money(item.vat)+"%":"—"}</td>
-      <td class="data-cell">${item&&line.committed?money(item.priceVat*quantity):"—"}</td>
+        value="${quantity}" ${item?"":"disabled"} style="width:80px;padding:9px;border:1px solid #cbd8d2;border-radius:8px"></td>
+      <td class="data-cell">${item?money(item.retail*quantity):"—"}</td>
+      <td class="data-cell">${item?money(item.vat)+"%":"—"}</td>
+      <td class="data-cell">${item?money(item.priceVat*quantity):"—"}</td>
       <td><div class="row-button-group">
         ${item&&!line.committed?`<button class="add-btn" type="button" title="Confirm and add this item to the invoice" aria-label="Add ${escapeHtml(item.sku)} to invoice" data-add="${index}">+</button>`:""}
+        ${item&&line.committed?`<button class="add-btn" type="button" title="Add another item row" aria-label="Add another item row" data-insert="${index}">+</button>`:""}
         <button class="remove-row-btn" type="button" title="Remove this item row" aria-label="Remove item row" data-remove="${index}">×</button>
       </div></td>`;
     tbody.appendChild(tr);
@@ -642,6 +653,7 @@ function renderInvoiceRows(){
     });
   });
   tbody.querySelectorAll("[data-add]").forEach(button=>button.addEventListener("click",()=>addNextLine(Number(button.dataset.add))));
+  tbody.querySelectorAll("[data-insert]").forEach(button=>button.addEventListener("click",()=>insertBlankLine(Number(button.dataset.insert))));
   tbody.querySelectorAll("[data-remove]").forEach(button=>button.addEventListener("click",()=>removeLine(Number(button.dataset.remove))));
   updateTotal();
 }
@@ -655,6 +667,12 @@ function addNextLine(index){
   const rows=[...$("invoiceRows").querySelectorAll(".search-input")];
   const next=rows.find((input,i)=>i>index&&!invoiceLines[i]?.item&&!String(invoiceLines[i]?.query||"").trim());
   if(next)next.focus();
+}
+function insertBlankLine(index){
+  invoiceLines.splice(index+1,0,createBlankLine());
+  renderInvoiceRows();
+  const inputs=[...$("invoiceRows").querySelectorAll(".search-input")];
+  inputs[index+1]?.focus();
 }
 function removeLine(index){
   if(index<0||index>=invoiceLines.length)return;
@@ -813,11 +831,16 @@ function resetInvoiceForm(){
   renderInvoiceRows();
 }
 function createInvoice(){
+  try {
   const unconfirmed=invoiceLines.map((line,index)=>({line,index})).filter(({line})=>(line.item&&!line.committed)||String(line.query||"").trim());
   if(unconfirmed.length){
     const names=unconfirmed.map(({line})=>line.item?line.item.name:(line.query||"Unselected item")).join("\n");
-    const addThem=confirm("These item(s) have not been confirmed with the + button:\n\n"+names+"\n\nDo you want to add them to the invoice?\n\nYes = add them, then click Create Invoice again.\nNo = remove them, then click Create Invoice again.");
-    if(addThem){
+    const modal=$("pendingItemsModal");
+    $("pendingItemsNames").textContent=names;
+    modal.style.display="flex";
+    const finishPending=(addThem)=>{
+      modal.style.display="none";
+      if(addThem){
       for(const {line} of unconfirmed){
         if(!line.item){
           const matches=searchItems(line.query||"");
@@ -838,8 +861,12 @@ function createInvoice(){
       if(!invoiceLines.length)invoiceLines=[createBlankLine()];
       if(!invoiceLines.some(line=>!line.item&&!String(line.query||"").trim()))invoiceLines.push(createBlankLine());
     }
-    renderInvoiceRows();
-    return; // Never save on the same click as the Yes/No decision.
+      renderInvoiceRows();
+      return; // Never save on the same click as the Yes/No decision.
+    };
+    $("pendingYesBtn").onclick=()=>finishPending(true);
+    $("pendingNoBtn").onclick=()=>finishPending(false);
+    return;
   }
   if(!validateCustomerDetails())return;
   const lines=invoiceLines.filter(line=>line.item&&line.committed).map(line=>{
@@ -884,7 +911,7 @@ function createInvoice(){
       }
     }
     invoices[index]=updated;
-    try{saveInvoices();}catch(error){invoices[index]=old;alert("Could not update invoice. Browser storage may be full or disabled.");console.error(error);return;}
+    try{saveInvoices();}catch(error){invoices[index]=old;alert("Could not update invoice. Browser storage may be full or disabled: "+(error?.message||error));console.error(error);return;}
     alert("Invoice "+editingInvoiceNumber+" updated successfully.");
   }else{
     const invoice={
@@ -896,6 +923,7 @@ function createInvoice(){
     alert("Invoice "+invoice.number+" created successfully. It is now in Pending.");
   }
   resetInvoiceForm();updateInvoiceCount();renderInvoiceList();showTab("invoices");
+  } catch(error) { console.error("Invoice create/update failed:",error); alert("The invoice could not be saved: "+(error?.message||error)); }
 }
 $("channelSource").addEventListener("input",()=>{
   const required=["E-commerce","Talabat","Instashop","Nownow","Deliveroo"].includes($("channelSource").value.trim());
@@ -916,7 +944,7 @@ function statusClass(status){return "status-"+({pending:"pending",partial:"parti
 function actionButtons(invoice,stage){
   const n=escapeHtml(invoice.number);
   let buttons='';
-  if(stage==="pending"||stage==="ready")buttons+=`<button class="icon-btn edit-btn" type="button" title="Edit" aria-label="Edit" data-edit="${n}">✎</button>`;
+  if(invoice.status!=="completed")buttons+=`<button class="icon-btn edit-btn" type="button" title="Edit" aria-label="Edit" data-edit="${n}">✎</button>`;
   if(stage==="pending"||stage==="partial")buttons+=`<button class="icon-btn" style="background:#eaf3f0;color:var(--primary);font-size:19px" type="button" title="Prepare items" aria-label="Prepare items" data-prepare="${n}">📦</button>`;
   if((stage==="ready"||stage==="under"||stage==="all")&&["ready","under"].includes(invoice.status))buttons+=`<button class="icon-btn order-text-btn" type="button" title="Order text" aria-label="Order text" data-order-text="${n}">📝</button>`;
   if(stage==="under")buttons+=`<button class="icon-btn" style="background:#e4f5eb;color:#17633c" type="button" title="Complete" aria-label="Complete" data-complete="${n}">✓</button>`;
@@ -1074,6 +1102,7 @@ function saveAndRefresh(){saveInvoices();updateInvoiceCount();updateWorkflowCoun
 function editInvoice(number){
   const invoice=invoices.find(entry=>entry.number===number);
   if(!invoice)return;
+  if(invoice.status==="completed"){alert("Completed invoices cannot be edited.");return;}
   editingInvoiceNumber=number;
   $("customerNumber").value=invoice.customerNumber||"";
   $("customerName").value=invoice.customerName||"";
@@ -1089,7 +1118,7 @@ function editInvoice(number){
   editingInvoiceOriginal=JSON.parse(JSON.stringify(invoice));
   $("createInvoiceLanding").style.display="none";
   $("invoiceEditorCard").style.display="block";
-  invoiceLines=invoice.lines.map(line=>({
+  invoiceLines=(invoice.lines||[]).map(line=>({
     item:{
       sku:line.sku,name:line.name,retail:Number(line.retail)||0,
       vat:Number(line.vat)||0,priceVat:Number(line.priceVat)||0,barcode:"",barcode2:""
@@ -1097,6 +1126,7 @@ function editInvoice(number){
     query:line.sku,quantity:Math.max(1,Number(line.quantity)||1),committed:true
   }));
   if(!invoiceLines.length)invoiceLines=[createBlankLine()];
+  invoiceLines.push(createBlankLine());
   $("createHeading").textContent="Edit Invoice – "+number;
   $("createInvoiceBtn").textContent="Update Invoice";
   $("cancelEditBtn").style.display="inline-block";
