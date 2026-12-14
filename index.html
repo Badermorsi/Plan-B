@@ -466,8 +466,11 @@ $("confirmResetInvoices").addEventListener("click",()=>{
 $("backFromPrepare").addEventListener("click",()=>showTab("pending"));
 $("backFromComplete").addEventListener("click",()=>showTab("under"));
 $("openCreateInvoiceBtn").addEventListener("click",()=>{
+  resetInvoiceForm();
   $("createInvoiceLanding").style.display="none";
   $("invoiceEditorCard").style.display="block";
+  const itemSearch=$("invoiceRows").querySelector(".search-input");
+  if(itemSearch){itemSearch.value="";itemSearch.readOnly=true;}
 });
 
 function createBlankLine(){return{item:null,query:"",quantity:1};}
@@ -507,10 +510,11 @@ function renderInvoiceRows(){
     tr.innerHTML=`
       <td class="search-cell">
         <div class="search-wrap">
-          <input class="search-input" type="text" autocomplete="off"
+          <input class="search-input" type="text" autocomplete="new-password" autocapitalize="off" spellcheck="false" readonly
+            name="item_lookup_${index}_${Date.now()}"
             placeholder="Scan barcode or enter SKU / item name"
             aria-label="Search item ${index+1}"
-            value="${escapeHtml(line.query||"")}" data-index="${index}">
+            value="" data-index="${index}">
         </div>
       </td>
       <td class="data-cell item-name ${item?"":"empty-value"}">${item?escapeHtml(item.name):"—"}</td>
@@ -527,6 +531,13 @@ function renderInvoiceRows(){
   });
 
   tbody.querySelectorAll(".search-input").forEach(input=>{
+    // Prevent browser-saved values; unlock only after deliberate focus.
+    input.addEventListener("focus",()=>{
+      const index=Number(input.dataset.index);
+      input.value="";
+      if(invoiceLines[index])invoiceLines[index].query="";
+      input.readOnly=false;
+    },{once:true});
     input.addEventListener("input",onSearchInput);
     input.addEventListener("keydown",onSearchKeydown);
   });
@@ -875,7 +886,7 @@ function installColumnFilters(){
       }
       row.appendChild(th);
     });
-    table.tHead.appendChild(row);
+    table.tHead.insertBefore(row,head);
   });
 }
 function applyTableColumnFilters(table){
