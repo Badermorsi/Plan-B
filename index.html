@@ -510,7 +510,7 @@ function renderInvoiceRows(){
           <input class="search-input" type="text" autocomplete="off"
             placeholder="Scan barcode or enter SKU / item name"
             aria-label="Search item ${index+1}"
-            value="${escapeHtml(item?item.sku:line.query)}" data-index="${index}">
+            value="${escapeHtml(line.query||"")}" data-index="${index}">
         </div>
       </td>
       <td class="data-cell item-name ${item?"":"empty-value"}">${item?escapeHtml(item.name):"—"}</td>
@@ -632,7 +632,7 @@ function onSearchKeydown(event){
 }
 function selectItem(index,item){
   const quantity=invoiceLines[index]?.quantity||1;
-  invoiceLines[index]={item,query:item.sku,quantity};
+  invoiceLines[index]={item,query:"",quantity};
   renderInvoiceRows();
 }
 function updateTotal(){
