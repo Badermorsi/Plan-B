@@ -247,8 +247,8 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
           <option value="Online">Online</option>
         </select>
       </div>
-      <div class="field salesman-field"><label for="salesman">Salesman</label><input id="salesman" type="text" placeholder="Enter salesman code or name"></div>
-      <div class="field"><label for="channelSource">Channel Source</label><input id="channelSource" list="channelSourceOptions" placeholder="Search / choose channel"><datalist id="channelSourceOptions"><option value="Call Center"><option value="Whatsapp"><option value="E-commerce"><option value="Talabat"><option value="Instashop"><option value="Nownow"><option value="Deliveroo"><option value="Rx support"></datalist></div>
+      <div class="field salesman-field"><label for="salesman">Salesman *</label><input id="salesman" type="text" placeholder="Enter salesman code or name" required></div>
+      <div class="field"><label for="channelSource">Channel Source *</label><input id="channelSource" required list="channelSourceOptions" placeholder="Search / choose channel"><datalist id="channelSourceOptions"><option value="Call Center"><option value="Whatsapp"><option value="E-commerce"><option value="Talabat"><option value="Instashop"><option value="Nownow"><option value="Deliveroo"><option value="Rx support"></datalist></div>
       <div class="field"><label for="customerReference">Customer Reference <span id="customerReferenceRequiredMark" style="color:#d94355;display:none">*</span></label><input id="customerReference" type="text" placeholder="Enter customer reference (if available)"></div>
     </div>
   </div>
@@ -548,7 +548,7 @@ $("openCreateInvoiceBtn").addEventListener("click",()=>{
   if(itemSearch){itemSearch.value="";itemSearch.readOnly=true;}
 });
 
-function createBlankLine(){return{item:null,query:"",quantity:1};}
+function createBlankLine(){return{item:null,query:"",quantity:1,committed:false};}
 function closeAllSuggestions(){
   document.querySelectorAll(".suggestions").forEach(dropdown=>dropdown.remove());
   activeDropdownIndex=null;
@@ -644,6 +644,7 @@ function renderInvoiceRows(){
 }
 function addNextLine(index){
   if(!invoiceLines[index]?.item)return;
+  invoiceLines[index].committed=true;
   if(index===invoiceLines.length-1)invoiceLines.push(createBlankLine());
   else if(!invoiceLines[index+1].item){}
   else invoiceLines.splice(index+1,0,createBlankLine());
@@ -718,13 +719,13 @@ function onSearchKeydown(event){
 }
 function selectItem(index,item){
   const quantity=invoiceLines[index]?.quantity||1;
-  invoiceLines[index]={item,query:"",quantity};
+  invoiceLines[index]={item,query:"",quantity,committed:false};
   renderInvoiceRows();
 }
 function updateTotal(){
-  const total=invoiceLines.reduce((sum,line)=>sum+(line.item?line.item.priceVat*Math.max(1,Number(line.quantity)||1):0),0);
+  const total=invoiceLines.reduce((sum,line)=>sum+(line.item&&line.committed?line.item.priceVat*Math.max(1,Number(line.quantity)||1):0),0);
   $("invoiceTotal").textContent=money(total)+" AED";
-  $("createInvoiceBtn").disabled=!items.length||!invoiceLines.some(line=>line.item);
+  $("createInvoiceBtn").disabled=!items.length||!invoiceLines.some(line=>line.item&&line.committed);
 }
 
 function getCustomerDetails(){
@@ -742,7 +743,7 @@ function getCustomerDetails(){
   };
 }
 function validateCustomerDetails(){
-  const fields=["customerNumber","customerName","areaName","locationLink","buildingNumber","paymentMethod"];
+  const fields=["customerNumber","customerName","areaName","locationLink","buildingNumber","paymentMethod","salesman","channelSource"];
   let valid=true;
   fields.forEach(id=>{
     const input=$(id);input.classList.remove("invalid");
@@ -777,7 +778,7 @@ function validateCustomerDetails(){
     reference.focus();return false;
   }
   if(!valid){
-    alert("Please complete all six mandatory customer details before saving the invoice.");
+    alert("Please complete all mandatory customer details, including Salesman and Channel Source, before saving the invoice.");
     const first=fields.map(id=>$(id)).find(input=>!input.value.trim());
     if(first)first.focus();
     return false;
@@ -805,7 +806,7 @@ function resetInvoiceForm(){
 }
 function createInvoice(){
   if(!validateCustomerDetails())return;
-  const lines=invoiceLines.filter(line=>line.item).map(line=>{
+  const lines=invoiceLines.filter(line=>line.item&&line.committed).map(line=>{
     const quantity=Math.max(1,Number(line.quantity)||1);
     return{
       sku:line.item.sku,name:line.item.name,retail:line.item.retail,
@@ -1057,7 +1058,7 @@ function editInvoice(number){
       sku:line.sku,name:line.name,retail:Number(line.retail)||0,
       vat:Number(line.vat)||0,priceVat:Number(line.priceVat)||0,barcode:"",barcode2:""
     },
-    query:line.sku,quantity:Math.max(1,Number(line.quantity)||1)
+    query:line.sku,quantity:Math.max(1,Number(line.quantity)||1),committed:true
   }));
   if(!invoiceLines.length)invoiceLines=[createBlankLine()];
   $("createHeading").textContent="Edit Invoice – "+number;
@@ -1270,8 +1271,8 @@ body{width:74mm;margin:0 auto;font-size:11px;font-weight:600;-webkit-print-color
 .heading{font-size:17px;font-weight:800;margin:0 0 3px}
 .subheading{font-size:10px;margin-bottom:8px}
 .order-id{font-size:14px;font-weight:900;letter-spacing:.2px;color:#000;margin-top:3px}
-.reference-print-box{border:1.5px solid #111;border-radius:5px;padding:5px 7px;margin:7px auto 0;max-width:100%;text-align:left;overflow-wrap:anywhere}
-.reference-print-label{font-size:9px;font-weight:900;margin-bottom:3px}.reference-print-value{font-size:10px;font-weight:800;line-height:1.35}
+.reference-print-box{border:1.5px solid #111;border-radius:5px;padding:6px 8px;margin:7px auto 0;max-width:100%;text-align:center;overflow-wrap:anywhere}
+.reference-print-label{font-size:9px;font-weight:900;margin-bottom:3px;text-align:center}.reference-print-value{font-size:10px;font-weight:800;line-height:1.35;text-align:center;overflow-wrap:anywhere}
 .rule{border-top:1px dashed #333;margin:7px 0}
 .meta{line-height:1.55;font-size:10px}
 table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:8px}
