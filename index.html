@@ -566,7 +566,7 @@ $("openCreateInvoiceBtn").addEventListener("click",()=>{
   $("createInvoiceLanding").style.display="none";
   $("invoiceEditorCard").style.display="block";
   const itemSearch=$("invoiceRows").querySelector(".search-input");
-  if(itemSearch){itemSearch.value="";itemSearch.readOnly=true;}
+  if(itemSearch){itemSearch.value="";itemSearch.setAttribute("autocomplete","off");itemSearch.readOnly=true;}
 });
 
 function createBlankLine(){return{item:null,query:"",quantity:1,committed:false};}
@@ -606,7 +606,7 @@ function renderInvoiceRows(){
     tr.innerHTML=`
       <td class="search-cell">
         <div class="search-wrap">
-          <input class="search-input ${line.committed?"fixed-sku":"pending-sku"}" type="text" autocomplete="new-password" autocapitalize="off" spellcheck="false" ${line.committed?"readonly":""}
+          <input class="search-input ${line.committed?"fixed-sku":"pending-sku"}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" ${line.committed||(!line.query&&!line.item)?"readonly":""}
             name="item_lookup_${index}_${Date.now()}"
             placeholder="${line.committed?"Fixed SKU — remove item to replace":"Scan barcode or enter SKU / item name"}"
             aria-label="${line.committed?"Fixed SKU":"Search item "+(index+1)}"
@@ -621,7 +621,7 @@ function renderInvoiceRows(){
       <td class="data-cell">${item?money(item.vat)+"%":"—"}</td>
       <td class="data-cell">${item?money(item.priceVat*quantity):"—"}</td>
       <td><div class="row-button-group">
-        ${item&&!line.committed?`<button class="add-btn" type="button" title="Confirm and add this item to the invoice" aria-label="Add ${escapeHtml(item.sku)} to invoice" data-add="${index}">+</button>`:""}
+        ${index===invoiceLines.length-1?`<button class="add-btn" type="button" title="Add the next item row" aria-label="Add next item row" data-add="${index}">+</button>`:""}
         <button class="remove-row-btn" type="button" title="Remove this item row" aria-label="Remove item row" data-remove="${index}">×</button>
       </div></td>`;
     tbody.appendChild(tr);
@@ -668,10 +668,20 @@ function renderInvoiceRows(){
 }
 function addNextLine(index){
   const line=invoiceLines[index];
-  if(!line?.item||line.committed)return;
-  line.committed=true;
-  // Keep one clean scan row available after the last confirmed item.
-  if(!invoiceLines.some((entry,i)=>i>index&&!entry.item&&!String(entry.query||"").trim()))invoiceLines.push(createBlankLine());
+  if(!line)return;
+  // The + action exists only on the final row. A pending selection is confirmed;
+  // an already invoiced row simply gets a new blank row for the next item.
+  if(line.item&&!line.committed)line.committed=true;
+  else if(!line.item&&!String(line.query||"").trim()){
+    invoiceLines.splice(index+1,0,createBlankLine());
+  }else if(!line.item){
+    const matches=searchItems(line.query||"");
+    const exact=items.filter(item=>item.sku.toLowerCase()===String(line.query||"").trim().toLowerCase());
+    const found=exact.length===1?exact[0]:(matches.length===1?matches[0]:null);
+    if(!found){alert("Please select an item from the suggestions before adding it.");return;}
+    line.item=found;line.query="";line.committed=true;
+  }
+  if(line.item&&line.committed&&!invoiceLines.some((entry,i)=>i>index&&!entry.item&&!String(entry.query||"").trim()))invoiceLines.push(createBlankLine());
   renderInvoiceRows();
   const rows=[...$("invoiceRows").querySelectorAll(".search-input")];
   const next=rows.find((input,i)=>i>index&&!invoiceLines[i]?.item&&!String(invoiceLines[i]?.query||"").trim());
@@ -840,6 +850,7 @@ function resetInvoiceForm(){
   $("invoiceEditorCard").style.display="none";
   $("createInvoiceLanding").style.display="flex";
   renderInvoiceRows();
+  document.querySelectorAll("#invoiceRows .search-input").forEach(input=>{input.value="";input.setAttribute("autocomplete","off");input.readOnly=true;});
 }
 function createInvoice(){
   try {
