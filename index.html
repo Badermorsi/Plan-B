@@ -69,7 +69,7 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 .field label{display:block;font-size:12px;font-weight:700;color:#52635d;margin-bottom:6px}
 .field input{width:100%;padding:11px;border:1px solid #cbd8d2;border-radius:8px;font-size:14px;background:white}
 .field input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(23,107,91,.1)}
-.field input.invalid{border-color:var(--danger)}
+.field input.invalid,.field select.invalid{border-color:var(--danger)}
 .row-actions{display:flex;gap:7px;align-items:center}
 .icon-btn{width:34px;height:34px;border:0;border-radius:8px;cursor:pointer;font-size:17px;display:inline-grid;place-items:center}
 .edit-btn{background:#eaf3f0;color:var(--primary)}
@@ -101,7 +101,13 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 
 <main>
 <section id="createPanel" class="panel active">
-<div class="card">
+<div id="createInvoiceLanding" class="card" style="min-height:58vh;display:flex;align-items:center;justify-content:center;text-align:center">
+  <div>
+    <h2 style="font-size:24px;margin-bottom:18px">Create a New Invoice</h2>
+    <button id="openCreateInvoiceBtn" class="primary-btn" type="button" style="min-width:220px;padding:16px 28px;font-size:16px">Create Invoice</button>
+  </div>
+</div>
+<div id="invoiceEditorCard" class="card" style="display:none">
   <div class="section-heading">
     <h2 id="createHeading">Create Invoice</h2>
     <span id="databaseStatus" class="status">Loading APG Master…</span>
@@ -115,6 +121,15 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
       <div class="field"><label for="areaName">Area Name *</label><input id="areaName" type="text" placeholder="Enter area name" required></div>
       <div class="field"><label for="locationLink">Location Link *</label><input id="locationLink" type="url" placeholder="Paste Google Maps link" required></div>
       <div class="field"><label for="buildingNumber">Building No. *</label><input id="buildingNumber" type="text" placeholder="Enter building number" required></div>
+      <div class="field"><label for="paymentMethod">Payment Method *</label>
+        <select id="paymentMethod" required style="width:100%;padding:11px;border:1px solid #cbd8d2;border-radius:8px;font-size:14px;background:white">
+          <option value="">Choose payment method</option>
+          <option value="Cash">Cash</option>
+          <option value="Visa">Visa</option>
+          <option value="Payby">Payby</option>
+          <option value="Online">Online</option>
+        </select>
+      </div>
     </div>
   </div>
 
@@ -129,6 +144,10 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
   </div>
 
   <div class="total-row"><span class="total-label">Total amount:</span><span id="invoiceTotal" class="total-amount">0.00 AED</span></div>
+  <div class="field" style="margin-top:18px">
+    <label for="invoiceNotes">Notes</label>
+    <textarea id="invoiceNotes" rows="3" placeholder="Enter any notes (optional)" style="width:100%;resize:vertical;padding:11px;border:1px solid #cbd8d2;border-radius:8px;font:14px Arial,Helvetica,sans-serif"></textarea>
+  </div>
   <div class="actions">
     <button id="cancelEditBtn" class="secondary-btn" style="display:none">Cancel Edit</button>
     <button id="createInvoiceBtn" class="primary-btn" disabled>Create Invoice</button>
@@ -238,6 +257,10 @@ function showTab(tabName){
 }
 document.querySelectorAll(".tab").forEach(button=>button.addEventListener("click",()=>showTab(button.dataset.tab)));
 $("backToInvoices").addEventListener("click",()=>showTab("invoices"));
+$("openCreateInvoiceBtn").addEventListener("click",()=>{
+  $("createInvoiceLanding").style.display="none";
+  $("invoiceEditorCard").style.display="block";
+});
 
 function createBlankLine(){return{item:null,query:"",quantity:1};}
 function closeAllSuggestions(){
@@ -416,11 +439,13 @@ function getCustomerDetails(){
     customerName:$("customerName").value.trim(),
     areaName:$("areaName").value.trim(),
     locationLink:$("locationLink").value.trim(),
-    buildingNumber:$("buildingNumber").value.trim()
+    buildingNumber:$("buildingNumber").value.trim(),
+    paymentMethod:$("paymentMethod").value,
+    notes:$("invoiceNotes").value.trim()
   };
 }
 function validateCustomerDetails(){
-  const fields=["customerNumber","customerName","areaName","locationLink","buildingNumber"];
+  const fields=["customerNumber","customerName","areaName","locationLink","buildingNumber","paymentMethod"];
   let valid=true;
   fields.forEach(id=>{
     const input=$(id);input.classList.remove("invalid");
@@ -438,7 +463,7 @@ function validateCustomerDetails(){
     }
   }
   if(!valid){
-    alert("Please complete all five mandatory customer details before saving the invoice.");
+    alert("Please complete all six mandatory customer details before saving the invoice.");
     const first=fields.map(id=>$(id)).find(input=>!input.value.trim());
     if(first)first.focus();
     return false;
@@ -454,10 +479,13 @@ function nextInvoiceNumber(){
 function resetInvoiceForm(){
   editingInvoiceNumber=null;
   invoiceLines=[createBlankLine()];
-  ["customerNumber","customerName","areaName","locationLink","buildingNumber"].forEach(id=>$(id).value="");
+  ["customerNumber","customerName","areaName","locationLink","buildingNumber","paymentMethod"].forEach(id=>$(id).value="");
+  $("invoiceNotes").value="";
   $("createHeading").textContent="Create Invoice";
   $("createInvoiceBtn").textContent="Create Invoice";
   $("cancelEditBtn").style.display="none";
+  $("invoiceEditorCard").style.display="none";
+  $("createInvoiceLanding").style.display="flex";
   renderInvoiceRows();
 }
 function createInvoice(){
@@ -534,6 +562,10 @@ function editInvoice(number){
   $("areaName").value=invoice.areaName||"";
   $("locationLink").value=invoice.locationLink||"";
   $("buildingNumber").value=invoice.buildingNumber||"";
+  $("paymentMethod").value=invoice.paymentMethod||"";
+  $("invoiceNotes").value=invoice.notes||"";
+  $("createInvoiceLanding").style.display="none";
+  $("invoiceEditorCard").style.display="block";
   invoiceLines=invoice.lines.map(line=>({
     item:{
       sku:line.sku,name:line.name,retail:Number(line.retail)||0,
@@ -592,8 +624,8 @@ function printInvoice(number){
 <style>
 *{box-sizing:border-box}
 @page{size:80mm auto;margin:3mm}
-html,body{margin:0;padding:0;width:100%;font-family:Arial,Helvetica,sans-serif;color:#111}
-body{width:74mm;margin:0 auto;font-size:10px}
+html,body{margin:0;padding:0;width:100%;font-family:Arial,Helvetica,sans-serif;color:#000}
+body{width:74mm;margin:0 auto;font-size:11px;font-weight:600;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .receipt{width:100%;padding:2mm 0}
 .center{text-align:center}
 .heading{font-size:17px;font-weight:800;margin:0 0 3px}
@@ -601,8 +633,8 @@ body{width:74mm;margin:0 auto;font-size:10px}
 .rule{border-top:1px dashed #333;margin:7px 0}
 .meta{line-height:1.55;font-size:10px}
 table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:8px}
-th{font-size:9px;text-align:left;padding:4px 1px;border-bottom:1px solid #333}
-td{font-size:9px;padding:5px 1px;vertical-align:top;border-bottom:1px dotted #bbb}
+th{font-size:10px;font-weight:800;color:#000;text-align:left;padding:4px 1px;border-bottom:1.5px solid #000}
+td{font-size:10px;font-weight:700;color:#000;padding:5px 1px;vertical-align:top;border-bottom:1px solid #777}
 .product{width:40%;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.3}
 .qty{width:12%;text-align:center}
 .unit{width:22%;text-align:right}
@@ -610,10 +642,12 @@ td{font-size:9px;padding:5px 1px;vertical-align:top;border-bottom:1px dotted #bb
 .totals{margin-top:8px;line-height:1.7}
 .total-line{display:flex;justify-content:space-between}
 .grand{font-size:14px;font-weight:800;border-top:1px solid #111;padding-top:5px;margin-top:5px}
-.customer-footer{text-align:center;margin-top:18px;line-height:1.6;overflow-wrap:anywhere}
-.customer-name{font-size:13px;font-weight:800}
-.customer-number{font-size:11px;font-weight:700}
-.area-building{font-size:10px}
+.customer-footer{text-align:left;margin-top:18px;line-height:1.6;overflow-wrap:anywhere;font-weight:800;color:#000}
+.customer-name{font-size:12px;font-weight:900}
+.customer-number{font-size:11px;font-weight:800}
+.area-building{font-size:10px;font-weight:800}
+.payment-method{font-size:10px;font-weight:800;margin-top:5px}
+.customer-notes{font-size:10px;font-weight:800;margin-top:5px;white-space:pre-wrap;overflow-wrap:anywhere}
 .location{margin-top:7px;text-align:center;font-size:9px}
 .thanks{text-align:center;margin-top:12px;font-size:10px}
 @media print{body{width:74mm}.receipt{padding:0}a{color:#111;text-decoration:none}}
@@ -631,6 +665,7 @@ td{font-size:9px;padding:5px 1px;vertical-align:top;border-bottom:1px dotted #bb
     <div><strong>Date:</strong> ${escapeHtml(date)}</div>
     ${invoice.buildingNumber?`<div><strong>Building:</strong> ${escapeHtml(invoice.buildingNumber)}</div>`:""}
     ${invoice.areaName?`<div><strong>Area:</strong> ${escapeHtml(invoice.areaName)}</div>`:""}
+    ${invoice.paymentMethod?`<div><strong>Payment:</strong> ${escapeHtml(invoice.paymentMethod)}</div>`:""}
   </div>
   <div class="rule"></div>
   <table>
@@ -647,6 +682,7 @@ td{font-size:9px;padding:5px 1px;vertical-align:top;border-bottom:1px dotted #bb
     <div class="customer-name">${escapeHtml(invoice.customerName||"")}</div>
     <div class="customer-number">${escapeHtml(invoice.customerNumber||"")}</div>
     <div class="area-building">${escapeHtml(invoice.areaName||"")} - ${escapeHtml(invoice.buildingNumber||"")}</div>
+    ${invoice.notes?`<div class="customer-notes">Notes: ${escapeHtml(invoice.notes)}</div>`:""}
   </div>
   ${location}
   <div class="thanks">Thank you</div>
@@ -678,6 +714,8 @@ function openInvoice(number){
     "Customer Name: "+escapeHtml(invoice.customerName||"—"),
     "Area Name: "+escapeHtml(invoice.areaName||"—"),
     "Building No.: "+escapeHtml(invoice.buildingNumber||"—"),
+    "Payment Method: "+escapeHtml(invoice.paymentMethod||"—"),
+    "Notes: "+escapeHtml(invoice.notes||"—"),
     location
   ].join("<br>");
   $("detailRows").innerHTML=invoice.lines.map(line=>{
