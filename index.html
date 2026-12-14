@@ -612,9 +612,6 @@ function printInvoice(number){
   }).join("");
   const itemSubtotal=invoice.lines.reduce((sum,line)=>sum+(Number(line.retailTotal??(line.retail*(Number(line.quantity)||1)))||0),0);
   const vatTotal=Number(invoice.total||0)-itemSubtotal;
-  const location=invoice.locationLink
-    ?`<div class="location"><a href="${escapeHtml(invoice.locationLink)}">Open location</a></div>`
-    :"";
   const html=`
 <!DOCTYPE html>
 <html lang="en">
@@ -630,6 +627,7 @@ body{width:74mm;margin:0 auto;font-size:11px;font-weight:600;-webkit-print-color
 .center{text-align:center}
 .heading{font-size:17px;font-weight:800;margin:0 0 3px}
 .subheading{font-size:10px;margin-bottom:8px}
+.order-id{font-size:14px;font-weight:900;letter-spacing:.2px;color:#000;margin-top:3px}
 .rule{border-top:1px dashed #333;margin:7px 0}
 .meta{line-height:1.55;font-size:10px}
 table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:8px}
@@ -656,15 +654,12 @@ td{font-size:10px;font-weight:700;color:#000;padding:5px 1px;vertical-align:top;
 <body>
 <div class="receipt">
   <div class="center">
-    <div class="heading">PHARMACY SALES</div>
-    <div class="subheading">INVOICE</div>
+    <div class="heading">Invoice</div>
+    <div class="subheading order-id">Order ID: ${escapeHtml(invoice.number)}</div>
   </div>
   <div class="rule"></div>
   <div class="meta">
-    <div><strong>Invoice:</strong> ${escapeHtml(invoice.number)}</div>
     <div><strong>Date:</strong> ${escapeHtml(date)}</div>
-    ${invoice.buildingNumber?`<div><strong>Building:</strong> ${escapeHtml(invoice.buildingNumber)}</div>`:""}
-    ${invoice.areaName?`<div><strong>Area:</strong> ${escapeHtml(invoice.areaName)}</div>`:""}
     ${invoice.paymentMethod?`<div><strong>Payment:</strong> ${escapeHtml(invoice.paymentMethod)}</div>`:""}
   </div>
   <div class="rule"></div>
@@ -684,7 +679,6 @@ td{font-size:10px;font-weight:700;color:#000;padding:5px 1px;vertical-align:top;
     <div class="area-building">${escapeHtml(invoice.areaName||"")} - ${escapeHtml(invoice.buildingNumber||"")}</div>
     ${invoice.notes?`<div class="customer-notes">Notes: ${escapeHtml(invoice.notes)}</div>`:""}
   </div>
-  ${location}
   <div class="thanks">Thank you</div>
 </div>
 <script>
