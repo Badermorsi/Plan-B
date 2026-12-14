@@ -775,10 +775,15 @@ function installColumnFilters(){
     const row=document.createElement("tr");row.className="column-filter-row";
     Array.from(head.cells).forEach((cell,index)=>{
       const th=document.createElement("th");
-      if(index===head.cells.length-1){th.innerHTML="&nbsp;";}
-      else{
+      const heading=cell.textContent.trim().toLowerCase();
+      const keepFilter=["salesman","customer number","area","area name"].includes(heading);
+      // Keep column searches only under Salesman, Customer Number, and Area.
+      // Invoice-number search remains available in the dedicated search bar above.
+      if(index===head.cells.length-1 || !keepFilter){
+        th.innerHTML="&nbsp;";
+      }else{
         const input=document.createElement("input");input.type="search";input.className="column-filter";
-        input.placeholder="Filter";input.setAttribute("aria-label","Filter "+cell.textContent.trim());
+        input.setAttribute("aria-label",cell.textContent.trim());
         input.dataset.column=String(index);
         input.addEventListener("keydown",event=>{
           if(event.key==="Enter"){event.preventDefault();applyTableColumnFilters(table);}
