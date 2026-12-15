@@ -195,6 +195,10 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 .reference-cell{max-width:180px;white-space:normal;overflow-wrap:anywhere;font-size:11px!important}
 .invoice-table .column-filter-row th{vertical-align:top}
 @media(max-width:900px){.customer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Create-invoice numeric data is centered for quick manual entry and review. */
+#invoiceRows td:nth-child(3),#invoiceRows td:nth-child(4),#invoiceRows td:nth-child(5),#invoiceRows td:nth-child(6){text-align:center!important}
+#invoiceRows .quantity-input{text-align:center;font-weight:750;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -569,7 +573,7 @@ $("openCreateInvoiceBtn").addEventListener("click",()=>{
   if(itemSearch){itemSearch.value="";itemSearch.setAttribute("autocomplete","off");itemSearch.readOnly=true;}
 });
 
-function createBlankLine(){return{item:null,query:"",quantity:1,committed:false};}
+function createBlankLine(){return{item:null,query:"",quantity:0,committed:false};}
 function closeAllSuggestions(){
   document.querySelectorAll(".suggestions").forEach(dropdown=>dropdown.remove());
   activeDropdownIndex=null;
@@ -602,12 +606,12 @@ function renderInvoiceRows(){
   invoiceLines.forEach((line,index)=>{
     const tr=document.createElement("tr");
     const item=line.item;
-    const quantity=Math.max(1,Number(line.quantity)||1);
+    const quantity=Math.max(0,Number(line.quantity)||0);
     tr.innerHTML=`
       <td class="search-cell">
         <div class="search-wrap">
-          <input class="search-input ${line.committed?"fixed-sku":"pending-sku"}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" ${line.committed||(!line.query&&!line.item)?"readonly":""}
-            name="item_lookup_${index}_${Date.now()}"
+          <input class="search-input ${line.committed?"fixed-sku":"pending-sku"}" type="text" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" ${line.committed||(!line.query&&!line.item)?"readonly":""}
+            name="item_scan_${index}_${Math.random().toString(36).slice(2)}"
             placeholder="${line.committed?"Fixed SKU — remove item to replace":"Scan barcode or enter SKU / item name"}"
             aria-label="${line.committed?"Fixed SKU":"Search item "+(index+1)}"
             title="${line.committed?"SKU is fixed. Click × to remove this item.":item?"Click the SKU to clear it and scan another item.":"Search by barcode, SKU, or item name."}"
@@ -615,7 +619,7 @@ function renderInvoiceRows(){
         </div>
       </td>
       <td class="data-cell item-name ${item?"":"empty-value"}">${item?escapeHtml(item.name):"—"}</td>
-      <td><input type="number" class="quantity-input" data-quantity="${index}" min="1" step="1"
+      <td><input type="number" class="quantity-input" data-quantity="${index}" min="0" step="1"
         value="${quantity}" ${item?"":"disabled"} style="width:80px;padding:9px;border:1px solid #cbd8d2;border-radius:8px"></td>
       <td class="data-cell">${item?money(item.retail*quantity):"—"}</td>
       <td class="data-cell">${item?money(item.vat)+"%":"—"}</td>
@@ -644,7 +648,7 @@ function renderInvoiceRows(){
     input.addEventListener("input",event=>{
       const index=Number(event.currentTarget.dataset.quantity);
       const value=Math.floor(Number(event.currentTarget.value));
-      if(value>=1){
+      if(value>=0){
         invoiceLines[index].quantity=value;
         const row=event.currentTarget.closest("tr");
         const item=invoiceLines[index].item;
@@ -658,7 +662,7 @@ function renderInvoiceRows(){
     input.addEventListener("change",event=>{
       const index=Number(event.currentTarget.dataset.quantity);
       const value=Math.floor(Number(event.currentTarget.value));
-      invoiceLines[index].quantity=value>=1?value:1;
+      invoiceLines[index].quantity=value>=0?value:0;
       renderInvoiceRows();
     });
   });
@@ -759,12 +763,12 @@ function onSearchKeydown(event){
   }else if(event.key==="Escape")closeAllSuggestions();
 }
 function selectItem(index,item){
-  const quantity=invoiceLines[index]?.quantity||1;
+  const quantity=Number.isFinite(Number(invoiceLines[index]?.quantity))?Math.max(0,Number(invoiceLines[index].quantity)):0;
   invoiceLines[index]={item,query:"",quantity,committed:false};
   renderInvoiceRows();
 }
 function updateTotal(){
-  const total=invoiceLines.reduce((sum,line)=>sum+(line.item&&line.committed?line.item.priceVat*Math.max(1,Number(line.quantity)||1):0),0);
+  const total=invoiceLines.reduce((sum,line)=>sum+(line.item&&line.committed?line.item.priceVat*Math.max(0,Number(line.quantity)||0):0),0);
   $("invoiceTotal").textContent=money(total)+" AED";
   const hasCommitted=invoiceLines.some(line=>line.item&&line.committed);
   const hasUnconfirmed=invoiceLines.some(line=>(line.item&&!line.committed)||String(line.query||"").trim());
@@ -890,9 +894,17 @@ function createInvoice(){
     $("pendingNoBtn").onclick=()=>finishPending(false);
     return;
   }
+  const zeroQuantity=invoiceLines.find(line=>line.item&&line.committed&&!(Number(line.quantity)>0));
+  if(zeroQuantity){
+    alert("Please enter a quantity greater than 0 for every selected item before saving the invoice.");
+    const index=invoiceLines.indexOf(zeroQuantity);
+    const input=$("invoiceRows").querySelector(`[data-quantity="${index}"]`);
+    if(input){input.focus();input.select();}
+    return;
+  }
   if(!validateCustomerDetails())return;
   const lines=invoiceLines.filter(line=>line.item&&line.committed).map(line=>{
-    const quantity=Math.max(1,Number(line.quantity)||1);
+    const quantity=Number(line.quantity)||0;
     return{
       sku:line.item.sku,name:line.item.name,retail:line.item.retail,
       vat:line.item.vat,priceVat:line.item.priceVat,quantity,
@@ -1362,37 +1374,44 @@ function printInvoice(number){
 <title>${escapeHtml(invoice.number)}</title>
 <style>
 *{box-sizing:border-box}
-@page{size:80mm auto;margin:3mm}
+@page{size:80mm auto;margin:2mm}
 html,body{margin:0;padding:0;width:100%;font-family:Arial,Helvetica,sans-serif;color:#000}
-body{width:74mm;margin:0 auto;font-size:11px;font-weight:600;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.receipt{width:100%;padding:2mm 0}
+body{width:76mm;margin:0 auto;font-size:12px;font-weight:900;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;text-rendering:geometricPrecision}
+.receipt{width:100%;padding:1mm 0;color:#000!important}
 .center{text-align:center}
-.heading{font-size:17px;font-weight:800;margin:0 0 3px}
-.subheading{font-size:10px;margin-bottom:8px}
+.heading{font-size:19px;font-weight:900;margin:0 0 3px;color:#000!important}
+.subheading{font-size:11px;font-weight:900;margin-bottom:8px;color:#000!important}
 .order-id{font-size:14px;font-weight:900;letter-spacing:.2px;color:#000;margin-top:3px}
 .reference-print-box{border:1.5px solid #111;border-radius:5px;padding:6px 8px;margin:7px auto 0;max-width:100%;text-align:center;overflow-wrap:anywhere}
 .reference-print-label{font-size:9px;font-weight:900;margin-bottom:3px;text-align:center}.reference-print-value{font-size:10px;font-weight:800;line-height:1.35;text-align:center;overflow-wrap:anywhere}
-.rule{border-top:1px dashed #333;margin:7px 0}
-.meta{line-height:1.55;font-size:10px}
+.rule{border-top:1.5px solid #000;margin:7px 0}
+.meta{line-height:1.6;font-size:11px;font-weight:900;color:#000!important}
 table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:8px}
-th{font-size:10px;font-weight:800;color:#000;text-align:left;padding:4px 1px;border-bottom:1.5px solid #000}
-td{font-size:10px;font-weight:700;color:#000;padding:5px 1px;vertical-align:top;border-bottom:1px solid #777}
+th{font-size:11px;font-weight:900;color:#000!important;text-align:left;padding:5px 1px;border-bottom:2px solid #000}
+td{font-size:11px;font-weight:900;color:#000!important;padding:6px 1px;vertical-align:top;border-bottom:1px solid #000;line-height:1.35}
 .product{width:40%;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.3}
 .qty{width:12%;text-align:center}
 .unit{width:22%;text-align:right}
 .amount{width:26%;text-align:right}
-.totals{margin-top:8px;line-height:1.7}
+.totals{margin-top:9px;line-height:1.8;font-size:11px;font-weight:900;color:#000!important}
 .total-line{display:flex;justify-content:space-between}
-.grand{font-size:14px;font-weight:800;border-top:1px solid #111;padding-top:5px;margin-top:5px}
-.customer-footer{text-align:left;margin-top:18px;line-height:1.6;overflow-wrap:anywhere;font-weight:800;color:#000}
-.customer-name{font-size:12px;font-weight:900}
-.customer-number{font-size:11px;font-weight:800}
-.area-building{font-size:10px;font-weight:800}
+.grand{font-size:15px;font-weight:900;border-top:2px solid #000;padding-top:6px;margin-top:6px;color:#000!important}
+.customer-footer{text-align:left;margin-top:15px;line-height:1.65;overflow-wrap:anywhere;font-weight:900;color:#000!important}
+.customer-name{font-size:13px;font-weight:900;color:#000!important}
+.customer-number{font-size:12px;font-weight:900;color:#000!important}
+.area-building{font-size:11px;font-weight:900;color:#000!important}
 .payment-method{font-size:10px;font-weight:800;margin-top:5px}
-.customer-notes{font-size:10px;font-weight:800;margin-top:5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.customer-notes{font-size:11px;font-weight:900;margin-top:5px;white-space:pre-wrap;overflow-wrap:anywhere;color:#000!important}
 .location{margin-top:7px;text-align:center;font-size:9px}
-.thanks{text-align:center;margin-top:12px;font-size:10px}
-@media print{body{width:74mm}.receipt{padding:0}a{color:#111;text-decoration:none}}
+.thanks{text-align:center;margin-top:12px;font-size:11px;font-weight:900;color:#000!important}
+@media print{
+  html,body{width:76mm!important;background:#fff!important;color:#000!important}
+  body{font-size:12px!important;font-weight:900!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  .receipt{padding:0!important}
+  *{color:#000!important;text-shadow:0 0 .01px #000!important}
+  th,td{border-color:#000!important}
+  a{color:#000!important;text-decoration:none}
+}
 
 /* Confirmed versus unconfirmed SKU states */
 .search-input.fixed-sku{background:#eef7f3!important;border:1.5px solid #178267!important;color:#145b49!important;font-weight:850;cursor:not-allowed;letter-spacing:.02em}
@@ -1459,9 +1478,9 @@ function openInvoice(number){
   $("detailMeta").innerHTML=[
     "Date: "+escapeHtml(dateText),
     "Customer Number: "+escapeHtml(invoice.customerNumber||"—"),
+    "Customer Name: "+escapeHtml(invoice.customerName||"—"),
     "Channel Source: "+escapeHtml(invoice.channelSource||"—"),
     "Customer Reference: "+escapeHtml(invoice.customerReference||"—"),
-    "Customer Name: "+escapeHtml(invoice.customerName||"—"),
     "Area Name: "+escapeHtml(invoice.areaName||"—"),
     "Building No.: "+escapeHtml(invoice.buildingNumber||"—"),
     "Payment Method: "+escapeHtml(invoice.paymentMethod||"—"),
