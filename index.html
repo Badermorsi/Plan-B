@@ -626,7 +626,7 @@ function renderInvoiceRows(){
       <td class="data-cell">${item?money(item.vat)+"%":"—"}</td>
       <td class="data-cell">${item?money(item.priceVat*quantity):"—"}</td>
       <td><div class="row-button-group">
-        ${index===invoiceLines.length-1?`<button class="add-btn" type="button" title="Add the next item row" aria-label="Add next item row" data-add="${index}">+</button>`:""}
+        ${index===invoiceLines.length-1&&quantity>0?`<button class="add-btn" type="button" title="Add the next item row" aria-label="Add next item row" data-add="${index}">+</button>`:""}
         <button class="remove-row-btn" type="button" title="Remove this item row" aria-label="Remove item row" data-remove="${index}">×</button>
       </div></td>`;
     tbody.appendChild(tr);
@@ -773,10 +773,9 @@ function updateTotal(){
   const total=invoiceLines.reduce((sum,line)=>sum+(line.item&&line.committed?line.item.priceVat*Math.max(0,Number(line.quantity)||0):0),0);
   $("invoiceTotal").textContent=money(total)+" AED";
   const hasCommitted=invoiceLines.some(line=>line.item&&line.committed);
-  const hasUnconfirmed=invoiceLines.some(line=>(line.item&&!line.committed)||String(line.query||"").trim());
-  // Allow the button to trigger the required confirmation for unconfirmed rows,
-  // but createInvoice() will always stop and return after that confirmation.
-  $("createInvoiceBtn").disabled=!items.length||(!hasCommitted&&!hasUnconfirmed);
+  // The Create/Update Invoice button is enabled only after at least one item
+  // has been explicitly added using the + action (or is already saved on edit).
+  $("createInvoiceBtn").disabled=!items.length||!hasCommitted;
 }
 
 function getCustomerDetails(){
