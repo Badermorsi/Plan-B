@@ -253,7 +253,8 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
         </select>
       </div>
       <div class="field salesman-field"><label for="salesman">Salesman *</label><input id="salesman" type="text" placeholder="Enter salesman code or name" required></div>
-      <div class="field"><label for="channelSource">Channel Source *</label><input id="channelSource" required list="channelSourceOptions" placeholder="Search / choose channel"><datalist id="channelSourceOptions"><option value="Call Center"><option value="Whatsapp"><option value="E-commerce"><option value="Talabat"><option value="Instashop"><option value="Nownow"><option value="Deliveroo"><option value="Rx support"></datalist></div>
+      <div class="field"><label for="channelSource">Channel Source *</label><input id="channelSource" required list="channelSourceOptions" placeholder="Search / choose channel"><datalist id="channelSourceOptions"><option value="Call Center"><option value="Whatsapp"><option value="E-commerce"><option value="Talabat"><option value="Instashop"><option value="Nownow"><option value="Deliveroo"><option value="Rx Support"><option value="Cash Support"></datalist></div>
+      <div class="field" id="referralSourceField" style="display:none"><label for="referralSource">Referral Source *</label><input id="referralSource" type="text" list="referralSourceOptions" placeholder="Search / choose branch" autocomplete="off"><datalist id="referralSourceOptions"></datalist></div>
       <div class="field"><label for="customerReference">Customer Reference <span id="customerReferenceRequiredMark" style="color:#d94355;display:none">*</span></label><input id="customerReference" type="text" placeholder="Enter customer reference (if available)"></div>
     </div>
   </div>
@@ -274,7 +275,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 
   <div class="total-row"><span class="total-label">Total amount:</span><span id="invoiceTotal" class="total-amount">0.00 AED</span></div>
   <div class="field" style="margin-top:18px">
-    <label for="invoiceNotes">Notes</label>
+    <label for="invoiceNotes">Notes <span id="invoiceNotesRequiredMark" style="color:#d94355;display:none">*</span></label>
     <textarea id="invoiceNotes" rows="3" placeholder="Enter any notes (optional)" style="width:100%;resize:vertical;padding:11px;border:1px solid #cbd8d2;border-radius:8px;font:14px Arial,Helvetica,sans-serif"></textarea>
   </div>
   <div class="actions">
@@ -445,6 +446,9 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 const DATABASE_URL="./APG%20Master.json";
 const INVOICES_KEY="pharmacyPlanB_invoices_v1";
 const SERIAL_KEY="pharmacyPlanB_nextInvoiceSerial_v1";
+const REFERRAL_BRANCHES=[
+["ALC","16-03-027"],["Al Ain Main","16-03-022"],["Al Dhaher","16-03-023"],["Ain Mall","16-03-026"],["Arabian","16-03-029"],["Asharej","16-03-030"],["Bateen 1","16-03-031"],["Bateen 2","16-03-091"],["Bawadi","16-03-032"],["City Center","16-03-034"],["COOP","16-03-035"],["Elegance","16-03-039"],["Falaj Hazza 1","16-03-041"],["Falaj Hazza 2","16-03-083"],["Farabi","16-03-092"],["Foah","16-03-042"],["Grand","16-03-043"],["HBZ","16-03-044"],["Heart","16-03-046"],["Jimi Mall","16-03-047"],["Jimi Square","16-03-048"],["Khaldiya","16-03-049"],["Makani","16-03-051"],["Mnaizlah","16-03-053"],["Modern","16-03-084"],["National","16-03-056"],["New Al Ain","16-03-057"],["Noud","16-03-025"],["Oasis","16-03-058"],["Rawdah","16-03-061"],["Salamat","16-03-065"],["Sama","16-03-066"],["Shabahat","16-03-067"],["Sofitel","16-03-069"],["Um Ghafa","16-03-054"],["Watah","16-03-082"],["Yahar 1","16-03-074"],["Yahar 2","16-03-073"],["Zakher 1","16-03-076"],["Zakher 2","16-03-090"]
+];
 const RESET_PASSWORD="221098";
 
 let items=[];
@@ -458,6 +462,7 @@ let prepareRows=[];
 let orderTextInvoiceNumber=null;
 let orderTextCopied=false;
 let completingInvoiceNumber=null;
+let branchAutoLineSku="";
 
 const $=id=>document.getElementById(id);
 const money=value=>Number(value||0).toLocaleString("en-AE",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -575,6 +580,37 @@ $("openCreateInvoiceBtn").addEventListener("click",()=>{
 });
 
 function createBlankLine(){return{item:null,query:"",quantity:0,committed:false};}
+function isRxSupport(value){return String(value||"").trim().toLowerCase()==="rx support";}
+function isCashSupport(value){return String(value||"").trim().toLowerCase()==="cash support";}
+function isSupportChannel(value){return isRxSupport(value)||isCashSupport(value);}
+function updateChannelFields(){
+  const channel=$("channelSource").value.trim();
+  const rx=isRxSupport(channel), support=isSupportChannel(channel);
+  $("referralSourceField").style.display=rx?"block":"none";
+  if(!rx)$("referralSource").value="";
+  const requiresReference=["E-commerce","Talabat","Instashop","Nownow","Deliveroo"].includes(channel);
+  $("customerReferenceRequiredMark").style.display=requiresReference?"inline":"none";
+  $("customerReference").placeholder=requiresReference?"Required for this channel":"Enter customer reference (if available)";
+  $("invoiceNotesRequiredMark").style.display=support?"inline":"none";
+  $("invoiceNotes").placeholder=support?"Notes are mandatory for this channel":"Enter any notes (optional)";
+}
+function selectReferralBranch(){
+  const branch=$("referralSource").value.trim();
+  if(!branch)return;
+  const entry=REFERRAL_BRANCHES.find(([name])=>name.toLowerCase()===branch.toLowerCase());
+  if(!entry){alert("Please choose a Referral Source from the available branch list.");$("referralSource").focus();return;}
+  const item=items.find(candidate=>candidate.sku.toLowerCase()===entry[1].toLowerCase());
+  if(!item){alert("The i support item with SKU "+entry[1]+" was not found in APG Master.json. Please add this item to the database and reload the page.");return;}
+  let index=-1;
+  if(branchAutoLineSku){index=invoiceLines.findIndex(line=>line.item&&!line.committed&&line.item.sku===branchAutoLineSku);}
+  if(index<0)index=invoiceLines.findIndex(line=>!line.item&&!String(line.query||"").trim());
+  if(index<0){invoiceLines.push(createBlankLine());index=invoiceLines.length-1;}
+  invoiceLines[index]={item,query:"",quantity:0,committed:false};
+  branchAutoLineSku=item.sku;
+  renderInvoiceRows();
+  const quantityInput=$("invoiceRows").querySelector(`[data-quantity="${index}"]`);
+  if(quantityInput){quantityInput.focus();quantityInput.select();}
+}
 function closeAllSuggestions(){
   document.querySelectorAll(".suggestions").forEach(dropdown=>dropdown.remove());
   activeDropdownIndex=null;
@@ -795,6 +831,7 @@ function getCustomerDetails(){
     paymentMethod:$("paymentMethod").value,
     salesman:$("salesman").value.trim(),
     channelSource:$("channelSource").value.trim(),
+    referralSource:$("referralSource").value.trim(),
     customerReference:$("customerReference").value.trim(),
     notes:$("invoiceNotes").value.trim()
   };
@@ -818,8 +855,8 @@ function validateCustomerDetails(){
     }
   }
   const channel=$("channelSource").value.trim();
-  const allowedChannels=["Call Center","Whatsapp","E-commerce","Talabat","Instashop","Nownow","Deliveroo","Rx support"];
-  if(channel&&!allowedChannels.includes(channel)){
+  const allowedChannels=["Call Center","Whatsapp","E-commerce","Talabat","Instashop","Nownow","Deliveroo","Rx Support","Rx support","Cash Support"];
+  if(channel&&!allowedChannels.some(option=>option.toLowerCase()===channel.toLowerCase())){
     $("channelSource").classList.add("invalid");
     alert("Please choose a Channel Source from the available list.");
     $("channelSource").focus();return false;
@@ -834,6 +871,14 @@ function validateCustomerDetails(){
     alert("Customer Reference is mandatory for the selected Channel Source.");
     reference.focus();return false;
   }
+  if(isRxSupport(channel)&&!REFERRAL_BRANCHES.some(([name])=>name.toLowerCase()===$("referralSource").value.trim().toLowerCase())){
+    $("referralSource").classList.add("invalid");alert("Please choose a valid Referral Source from the branch list.");$("referralSource").focus();return false;
+  }
+  $("referralSource").classList.remove("invalid");
+  if(isSupportChannel(channel)&&!$("invoiceNotes").value.trim()){
+    $("invoiceNotes").classList.add("invalid");alert("Notes are mandatory for Rx Support and Cash Support.");$("invoiceNotes").focus();return false;
+  }
+  $("invoiceNotes").classList.remove("invalid");
   if(!valid){
     alert("Please complete all mandatory customer details, including Salesman and Channel Source, before saving the invoice.");
     const first=fields.map(id=>$(id)).find(input=>!input.value.trim());
@@ -851,8 +896,8 @@ function nextInvoiceNumber(){
 function resetInvoiceForm(){
   editingInvoiceNumber=null;editingInvoiceOriginal=null;
   invoiceLines=[createBlankLine()];
-  ["customerNumber","customerName","areaName","locationLink","buildingNumber","paymentMethod","salesman","channelSource","customerReference"].forEach(id=>$(id).value="");
-  $("customerReferenceRequiredMark").style.display="none";
+  ["customerNumber","customerName","areaName","locationLink","buildingNumber","paymentMethod","salesman","channelSource","referralSource","customerReference"].forEach(id=>$(id).value="");
+  branchAutoLineSku="";updateChannelFields();
   $("invoiceNotes").value="";
   $("createHeading").textContent="Create Invoice";
   $("createInvoiceBtn").textContent="Create Invoice";
@@ -921,13 +966,15 @@ function createInvoice(){
   });
   if(!lines.length){alert("Please add at least one item before saving the invoice.");return;}
   const customer=getCustomerDetails();
+  const invoiceAmount=lines.reduce((sum,line)=>sum+line.priceVatTotal,0);
+  if(!isSupportChannel(customer.channelSource)&&invoiceAmount<=0){alert("Invoices for this Channel Source must have a total amount greater than 0.");return;}
   if(editingInvoiceNumber){
     const index=invoices.findIndex(invoice=>invoice.number===editingInvoiceNumber);
     if(index===-1){alert("The invoice could not be found.");return;}
     const old=invoices[index];
     const original=editingInvoiceOriginal||JSON.parse(JSON.stringify(old));
     const editTime=new Date().toISOString();
-    const updated={...old,...customer,lines,total:lines.reduce((sum,line)=>sum+line.priceVatTotal,0),updatedAt:editTime};
+    const updated={...old,...customer,lines,total:invoiceAmount,updatedAt:editTime};
     if(old.status==="under")updated.driverName=$("editDriverName").value.trim()||old.driverName||"";
     updated.transactions=[...(old.transactions||[]),{at:editTime,label:old.status==="under"&&updated.driverName!==old.driverName?"Order Edited — Driver Name Updated":"Order Edited"}];
     if(original.status==="ready"){
@@ -961,7 +1008,7 @@ function createInvoice(){
   }else{
     const invoice={
       number:nextInvoiceNumber(),createdAt:new Date().toISOString(),status:"pending",driverName:"",...customer,
-      lines,total:lines.reduce((sum,line)=>sum+line.priceVatTotal,0),
+      lines,total:invoiceAmount,
       transactions:[{at:new Date().toISOString(),label:"Order Created"}]
     };
     invoices.unshift(invoice);
@@ -971,11 +1018,11 @@ function createInvoice(){
   resetInvoiceForm();updateInvoiceCount();renderInvoiceList();showTab("invoices");
   } catch(error) { console.error("Invoice create/update failed:",error); alert("The invoice could not be saved: "+(error?.message||error)); }
 }
-$("channelSource").addEventListener("input",()=>{
-  const required=["E-commerce","Talabat","Instashop","Nownow","Deliveroo"].includes($("channelSource").value.trim());
-  $("customerReferenceRequiredMark").style.display=required?"inline":"none";
-  $("customerReference").placeholder=required?"Required for this channel":"Enter customer reference (if available)";
-});
+$("channelSource").addEventListener("input",updateChannelFields);
+$("channelSource").addEventListener("change",updateChannelFields);
+$("referralSource").addEventListener("change",selectReferralBranch);
+$("referralSource").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();selectReferralBranch();}});
+$("referralSourceOptions").innerHTML=REFERRAL_BRANCHES.map(([name])=>`<option value="${escapeHtml(name)}"></option>`).join("");
 $("createInvoiceBtn").addEventListener("click",createInvoice);
 $("cancelEditBtn").addEventListener("click",()=>{
   if(!confirm("Cancel editing this invoice? Your unsaved changes will be lost."))return;
@@ -1150,6 +1197,7 @@ function editInvoice(number){
   if(!invoice)return;
   if(invoice.status==="completed"){alert("Completed invoices cannot be edited.");return;}
   editingInvoiceNumber=number;
+  branchAutoLineSku="";
   $("customerNumber").value=invoice.customerNumber||"";
   $("customerName").value=invoice.customerName||"";
   $("areaName").value=invoice.areaName||"";
@@ -1158,8 +1206,9 @@ function editInvoice(number){
   $("paymentMethod").value=invoice.paymentMethod||"";
   $("salesman").value=invoice.salesman||"";
   $("channelSource").value=invoice.channelSource||"";
+  $("referralSource").value=invoice.referralSource||"";
   $("customerReference").value=invoice.customerReference||"";
-  $("customerReferenceRequiredMark").style.display=["E-commerce","Talabat","Instashop","Nownow","Deliveroo"].includes(invoice.channelSource)?"inline":"none";
+  updateChannelFields();
   $("invoiceNotes").value=invoice.notes||"";
   $("editDriverField").style.display=invoice.status==="under"?"block":"none";
   $("editDriverName").value=invoice.driverName||"";
