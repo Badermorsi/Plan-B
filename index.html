@@ -626,7 +626,7 @@ function renderInvoiceRows(){
       <td class="data-cell">${item?money(item.vat)+"%":"—"}</td>
       <td class="data-cell">${item?money(item.priceVat*quantity):"—"}</td>
       <td><div class="row-button-group">
-        ${index===invoiceLines.length-1&&quantity>0?`<button class="add-btn" type="button" title="Add the next item row" aria-label="Add next item row" data-add="${index}">+</button>`:""}
+        ${index===invoiceLines.length-1&&item?`<button class="add-btn" type="button" title="Add the next item row" aria-label="Add next item row" data-add="${index}">+</button>`:""}
         <button class="remove-row-btn" type="button" title="Remove this item row" aria-label="Remove item row" data-remove="${index}">×</button>
       </div></td>`;
     tbody.appendChild(tr);
@@ -675,8 +675,15 @@ function renderInvoiceRows(){
 function addNextLine(index){
   const line=invoiceLines[index];
   if(!line)return;
-  // The + action exists only on the final row. A pending selection is confirmed;
-  // an already invoiced row simply gets a new blank row for the next item.
+  // The + action stays visible as soon as an item is selected. Require a
+  // positive quantity when the user clicks it, rather than hiding the action.
+  if(line.item&&!line.committed&&!(Number(line.quantity)>0)){
+    alert("Please enter quantity before adding this item.");
+    const quantityInput=$("invoiceRows").querySelector(`[data-quantity="${index}"]`);
+    if(quantityInput){quantityInput.focus();quantityInput.select();}
+    return;
+  }
+  // A pending selection is confirmed; an already invoiced row gets a new blank row.
   if(line.item&&!line.committed)line.committed=true;
   else if(!line.item&&!String(line.query||"").trim()){
     invoiceLines.splice(index+1,0,createBlankLine());
