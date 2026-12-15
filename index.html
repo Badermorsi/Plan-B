@@ -196,7 +196,8 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 .invoice-table .column-filter-row th{vertical-align:top}
 @media(max-width:900px){.customer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-/* Create-invoice numeric data is centered for quick manual entry and review. */
+/* Center both headings and values for all four numeric invoice columns. */
+#invoiceEditorCard table thead th:nth-child(3),#invoiceEditorCard table thead th:nth-child(4),#invoiceEditorCard table thead th:nth-child(5),#invoiceEditorCard table thead th:nth-child(6),
 #invoiceRows td:nth-child(3),#invoiceRows td:nth-child(4),#invoiceRows td:nth-child(5),#invoiceRows td:nth-child(6){text-align:center!important}
 #invoiceRows .quantity-input{text-align:center;font-weight:750;font-variant-numeric:tabular-nums}
 </style>
@@ -621,7 +622,7 @@ function renderInvoiceRows(){
       <td class="data-cell item-name ${item?"":"empty-value"}">${item?escapeHtml(item.name):"—"}</td>
       <td><input type="number" class="quantity-input" data-quantity="${index}" min="0" step="1"
         value="${quantity}" ${item?"":"disabled"} style="width:80px;padding:9px;border:1px solid #cbd8d2;border-radius:8px"></td>
-      <td class="data-cell">${item?money(item.retail*quantity):"—"}</td>
+      <td class="data-cell">${item?money(item.retail):"—"}</td>
       <td class="data-cell">${item?money(item.vat)+"%":"—"}</td>
       <td class="data-cell">${item?money(item.priceVat*quantity):"—"}</td>
       <td><div class="row-button-group">
@@ -635,10 +636,9 @@ function renderInvoiceRows(){
     input.addEventListener("focus",()=>{
       const index=Number(input.dataset.index);
       const line=invoiceLines[index];
-      // A committed SKU is locked. A selected-but-not-added SKU is a shortcut:
-      // clicking it clears the selection so another item can be scanned.
+      // Keep a selected, unconfirmed SKU visible when the field is clicked.
+      // The user can copy it, or manually select/erase it before typing a replacement.
       if(line?.committed)return;
-      if(line?.item&&!line.committed){line.item=null;line.query="";input.value="";input.closest("tr")?.querySelector("[data-add]")?.remove();updateTotal();}
       input.readOnly=false;
     });
     input.addEventListener("input",onSearchInput);
@@ -653,7 +653,9 @@ function renderInvoiceRows(){
         const row=event.currentTarget.closest("tr");
         const item=invoiceLines[index].item;
         if(item){
-          row.cells[3].textContent=money(item.retail*value);
+          // Retail is the item's unit retail price; only the VAT-inclusive total
+          // changes with quantity (and remains zero when quantity is zero).
+          row.cells[3].textContent=money(item.retail);
           row.cells[5].textContent=money(item.priceVat*value);
         }
         updateTotal();
@@ -908,7 +910,7 @@ function createInvoice(){
     return{
       sku:line.item.sku,name:line.item.name,retail:line.item.retail,
       vat:line.item.vat,priceVat:line.item.priceVat,quantity,
-      retailTotal:line.item.retail*quantity,priceVatTotal:line.item.priceVat*quantity
+      retailTotal:line.item.retail,priceVatTotal:line.item.priceVat*quantity
     };
   });
   if(!lines.length){alert("Please add at least one item before saving the invoice.");return;}
