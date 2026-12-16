@@ -676,8 +676,8 @@ function getUnitRule(item){
 function getLineUnitOptions(line){
   const rule=getUnitRule(line.item);
   if(!rule)return ["Box"];
-  if(rule.sellByStrip==="yes"&&rule.count>0)return ["Box","Strip"];
-  if(rule.sellByUnit==="yes"&&rule.count>0)return ["Box","Unit"];
+  if(rule.sellByStrip==="yes"&&rule.count>0)return ["Strip","Box"];
+  if(rule.sellByUnit==="yes"&&rule.count>0)return ["Unit","Box"];
   return ["Box"];
 }
 function getLineDivisor(line){
