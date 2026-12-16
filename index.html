@@ -25,7 +25,7 @@ h1{font-size:25px;margin:0}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:20px}
 .section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
 h2{margin:0;font-size:19px}
-.status{font-size:13px;color:var(--muted)}.status.error{color:var(--danger)}
+.status{font-size:13px;color:var(--muted)}.status.error{color:var(--danger)}#cloudStatus{font-weight:700}
 .table-wrap{overflow-x:auto;overflow-y:visible}
 table{width:100%;border-collapse:collapse;min-width:850px}
 th{text-align:left;font-size:12px;color:#52635d;text-transform:uppercase;letter-spacing:.035em;background:#f7faf8;padding:12px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
@@ -211,7 +211,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
     <div class="brand-line"><div class="brand-mark">P</div><h1>Pharmacy Sales – Plan B</h1></div>
     <p class="subtitle">Backup invoice system · APG Master item database</p>
   </div>
-  <button id="openResetInvoices" class="danger-btn primary-btn header-reset-btn" type="button">Reset All Invoices</button>
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span id="cloudStatus" class="status" role="status" aria-live="polite">Connecting to shared database…</span><button id="openResetInvoices" class="danger-btn primary-btn header-reset-btn" type="button">Reset All Invoices</button></div>
 </header>
 
 <nav class="tabs" aria-label="Order workflow tabs">
@@ -401,7 +401,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
       <h2 id="resetInvoicesTitle">Reset All Invoices</h2>
       <button id="closeResetInvoices" class="modal-close" type="button" aria-label="Close">×</button>
     </div>
-    <p class="modal-hint" style="color:#b42318;font-weight:700">Warning: This permanently deletes every saved invoice and all its workflow/delivery details from this browser.</p>
+    <p class="modal-hint" style="color:#b42318;font-weight:700">Warning: This permanently deletes every shared invoice and all its workflow/delivery details from every PC.</p>
     <p class="modal-hint">Enter the reset password to continue. The next invoice number will restart at <strong>0001</strong>. Your APG Master item database will not be deleted.</p>
     <div class="field"><label for="resetInvoicesPassword">Reset Password</label><input id="resetInvoicesPassword" type="password" autocomplete="current-password" placeholder="Enter reset password" style="width:100%;padding:11px;border:1px solid #cbd8d2;border-radius:8px;font-size:14px"></div>
     <div id="resetInvoicesError" class="copy-status" style="color:#b42318;text-align:left" aria-live="polite"></div>
@@ -442,6 +442,9 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
   </div>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 "use strict";
 
@@ -479,7 +482,117 @@ function loadInvoices(){
     return Array.isArray(saved)?saved.map(invoice=>({...invoice,status:invoice.status||"pending",driverName:invoice.driverName||"",salesman:invoice.salesman||"",preparedItems:Array.isArray(invoice.preparedItems)?invoice.preparedItems:[]})):[];
   }catch(error){console.error(error);return[];}
 }
-function saveInvoices(){localStorage.setItem(INVOICES_KEY,JSON.stringify(invoices));}
+// Firebase shared database. Anonymous sign-in runs silently; there is no staff login screen.
+const firebaseConfig={
+  apiKey:"AIzaSyCCRIo9vHyGm60L0pHq1n_CQMPejvyk5CI",
+  authDomain:"plan-b-98286.firebaseapp.com",
+  projectId:"plan-b-98286",
+  storageBucket:"plan-b-98286.firebasestorage.app",
+  messagingSenderId:"37230494203",
+  appId:"1:37230494203:web:163a3fff7605d233dd0b5e",
+  measurementId:"G-XQVWH6Y7J4"
+};
+firebase.initializeApp(firebaseConfig);
+const cloudAuth=firebase.auth();
+const cloudDb=firebase.firestore();
+const invoiceCollection=cloudDb.collection("invoices");
+const cloudMetaRef=cloudDb.collection("metadata").doc("system");
+let cloudReady=false;
+let lastCloudInvoices=new Map();
+let cloudUnsubscribe=null;
+let cloudWriteQueue=Promise.resolve();
+function setCloudStatus(message,isError=false){
+  const el=$("cloudStatus");if(!el)return;
+  el.textContent=message;el.classList.toggle("error",!!isError);
+}
+function invoiceDocId(invoice){return String(invoice.number||"").replace(/[^A-Za-z0-9_-]/g,"_");}
+function renderAllInvoiceViews(){
+  updateInvoiceCount();updateWorkflowCounts();renderInvoiceList();
+  ["pending","partial","ready","under","completed","cancelled"].forEach(renderStatusList);
+}
+async function startCloudSync(){
+  setCloudStatus("Connecting to shared database…");
+  try{
+    await cloudAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+    if(!cloudAuth.currentUser)await cloudAuth.signInAnonymously();
+    // Initialize once. If this is the first shared launch, import invoices already stored
+    // on this browser so the existing data is not silently discarded.
+    const legacyInvoices=loadInvoices();
+    await cloudDb.runTransaction(async transaction=>{
+      const meta=await transaction.get(cloudMetaRef);
+      if(!meta.exists){
+        let nextSerial=1;
+        legacyInvoices.forEach(invoice=>{
+          const n=Number(String(invoice.number||"").replace(/\D/g,""));
+          if(Number.isFinite(n))nextSerial=Math.max(nextSerial,n+1);
+          transaction.set(invoiceCollection.doc(invoiceDocId(invoice)),invoice);
+        });
+        transaction.set(cloudMetaRef,{initialized:true,nextInvoiceSerial:nextSerial,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+      }
+    });
+    cloudUnsubscribe=invoiceCollection.onSnapshot(snapshot=>{
+      const incoming=new Map();
+      snapshot.forEach(doc=>incoming.set(doc.id,doc.data()));
+      // Preserve a document being saved locally until its write has completed.
+      const merged=new Map(incoming);
+      const pendingLocal=new Map(invoices.map(invoice=>[invoiceDocId(invoice),invoice]));
+      pendingCloudIds.forEach(id=>{if(pendingLocal.has(id))merged.set(id,pendingLocal.get(id));else merged.delete(id);});
+      invoices=[...merged.values()].map(invoice=>({...invoice,status:invoice.status||"pending",driverName:invoice.driverName||"",salesman:invoice.salesman||"",preparedItems:Array.isArray(invoice.preparedItems)?invoice.preparedItems:[]})).sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+      lastCloudInvoices=incoming;
+      cloudReady=true;
+      setCloudStatus("● Live sync connected");
+      renderAllInvoiceViews();
+    },error=>{console.error("Firestore listener error:",error);setCloudStatus("Cloud sync error: "+(error.message||"check Firebase rules"),true);});
+  }catch(error){
+    console.error("Firebase initialization failed:",error);
+    cloudReady=false;
+    setCloudStatus("Cloud connection failed — check Firebase setup",true);
+    alert("Could not connect to the shared invoice database. Please check your internet connection, Firebase Anonymous Authentication, and Firestore security rules.\n\n"+(error.message||error));
+  }
+}
+const pendingCloudIds=new Set();
+function saveInvoices(){
+  if(!cloudReady)return Promise.reject(new Error("The shared database is not connected yet. Please wait for the Live sync connected message."));
+  const current=new Map(invoices.map(invoice=>[invoiceDocId(invoice),JSON.parse(JSON.stringify(invoice))]));
+  const changed=[];current.forEach((value,id)=>{if(JSON.stringify(value)!==JSON.stringify(lastCloudInvoices.get(id)))changed.push([id,value]);});
+  const removed=[...lastCloudInvoices.keys()].filter(id=>!current.has(id));
+  if(!changed.length&&!removed.length)return Promise.resolve(true);
+  changed.forEach(([id])=>pendingCloudIds.add(id));removed.forEach(id=>pendingCloudIds.add(id));
+  cloudWriteQueue=cloudWriteQueue.catch(()=>{}).then(async()=>{
+    const batch=cloudDb.batch();
+    changed.forEach(([id,value])=>batch.set(invoiceCollection.doc(id),value));
+    removed.forEach(id=>batch.delete(invoiceCollection.doc(id)));
+    await batch.commit();
+    lastCloudInvoices=current;
+    return true;
+  }).finally(()=>{changed.forEach(([id])=>pendingCloudIds.delete(id));removed.forEach(id=>pendingCloudIds.delete(id));});
+  return cloudWriteQueue.catch(error=>{
+    console.error("Firestore save failed:",error);
+    setCloudStatus("Save failed — "+(error.message||"check connection"),true);
+    alert("Could not save changes to the shared database. Your change may not be shared.\n\n"+(error.message||error));
+    throw error;
+  });
+}
+async function nextInvoiceNumber(){
+  if(!cloudReady)throw new Error("The shared database is not connected yet.");
+  let serial;
+  await cloudDb.runTransaction(async transaction=>{
+    const meta=await transaction.get(cloudMetaRef);
+    serial=Math.max(1,Number(meta.exists?meta.data().nextInvoiceSerial:1)||1);
+    transaction.set(cloudMetaRef,{initialized:true,nextInvoiceSerial:serial+1},{merge:true});
+  });
+  return "INV-"+String(serial).padStart(5,"0");
+}
+async function resetCloudInvoices(){
+  if(!cloudReady)throw new Error("The shared database is not connected yet.");
+  const snapshot=await invoiceCollection.get();
+  const docs=snapshot.docs;
+  for(let i=0;i<docs.length;i+=450){
+    const batch=cloudDb.batch();docs.slice(i,i+450).forEach(doc=>batch.delete(doc.ref));await batch.commit();
+  }
+  await cloudMetaRef.set({initialized:true,nextInvoiceSerial:1,resetAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+  lastCloudInvoices.clear();invoices=[];
+}
 function formatDate(value){
   const date=new Date(value);
   if(Number.isNaN(date.getTime()))return String(value||"");
@@ -573,17 +686,15 @@ $("closeResetInvoices").addEventListener("click",closeResetInvoicesModal);
 $("cancelResetInvoices").addEventListener("click",closeResetInvoicesModal);
 $("resetInvoicesModal").addEventListener("click",event=>{if(event.target===$("resetInvoicesModal"))closeResetInvoicesModal();});
 $("resetInvoicesPassword").addEventListener("keydown",event=>{if(event.key==="Enter")$("confirmResetInvoices").click();});
-$("confirmResetInvoices").addEventListener("click",()=>{
+$("confirmResetInvoices").addEventListener("click",async()=>{
   if($("resetInvoicesPassword").value!==RESET_PASSWORD){
     $("resetInvoicesError").textContent="Incorrect password. No invoices were deleted.";
     $("resetInvoicesPassword").select();
     return;
   }
   try{
-    // Remove every saved invoice and restart the invoice serial at 0001.
-    localStorage.removeItem(INVOICES_KEY);
-    localStorage.setItem(SERIAL_KEY,"1");
-    invoices=[];
+    // Remove every shared invoice and restart the central invoice serial at 00001.
+    await resetCloudInvoices();
     editingInvoiceNumber=null;
     editingInvoiceOriginal=null;
     preparingInvoiceNumber=null;
@@ -596,10 +707,10 @@ $("confirmResetInvoices").addEventListener("click",()=>{
     ["pending","partial","ready","under","completed","cancelled"].forEach(renderStatusList);
     closeResetInvoicesModal();
     showTab("invoices");
-    alert("All invoices have been deleted. Your next invoice will be INV-00001.");
+    alert("All shared invoices have been deleted from every PC. Your next invoice will be INV-00001.");
   }catch(error){
     console.error(error);
-    $("resetInvoicesError").textContent="Reset failed. Browser storage may be unavailable. No success was reported.";
+    $("resetInvoicesError").textContent="Reset failed. Shared invoices were not confirmed as deleted: "+(error.message||error);
   }
 });
 $("backFromPrepare").addEventListener("click",()=>showTab("pending"));
@@ -676,9 +787,13 @@ function getUnitRule(item){
 function getLineUnitOptions(line){
   const rule=getUnitRule(line.item);
   if(!rule)return ["Box"];
-  if(rule.sellByStrip==="yes"&&rule.count>0)return ["Strip","Box"];
-  if(rule.sellByUnit==="yes"&&rule.count>0)return ["Unit","Box"];
-  return ["Box"];
+  // Keep the dropdown order independent of the default selection:
+  // smaller selling units first, and Box always last.
+  const options=[];
+  if(rule.count>0&&rule.sellByStrip==="yes")options.push("Strip");
+  if(rule.count>0&&rule.sellByUnit==="yes")options.push("Unit");
+  options.push("Box");
+  return options;
 }
 function getLineDivisor(line){
   if(!line||!line.item)return 1;
@@ -963,12 +1078,7 @@ function validateCustomerDetails(){
   }
   return true;
 }
-function nextInvoiceNumber(){
-  let serial=Number(localStorage.getItem(SERIAL_KEY)||"1");
-  if(!Number.isFinite(serial)||serial<1)serial=1;
-  localStorage.setItem(SERIAL_KEY,String(serial+1));
-  return"INV-"+String(serial).padStart(5,"0");
-}
+
 function resetInvoiceForm(){
   editingInvoiceNumber=null;editingInvoiceOriginal=null;
   invoiceLines=[createBlankLine()];
@@ -985,7 +1095,7 @@ function resetInvoiceForm(){
   renderInvoiceRows();
   document.querySelectorAll("#invoiceRows .search-input").forEach(input=>{input.value="";input.setAttribute("autocomplete","off");input.readOnly=true;});
 }
-function createInvoice(){
+async function createInvoice(){
   try {
   const unconfirmed=invoiceLines.map((line,index)=>({line,index})).filter(({line})=>line.item&&!line.committed);
   if(unconfirmed.length){
@@ -1080,16 +1190,16 @@ function createInvoice(){
       }
     }
     invoices[index]=updated;
-    try{saveInvoices();}catch(error){invoices[index]=old;alert("Could not update invoice. Browser storage may be full or disabled: "+(error?.message||error));console.error(error);return;}
+    try{await saveInvoices();}catch(error){invoices[index]=old;console.error(error);return;}
     alert("Invoice "+editingInvoiceNumber+" updated successfully.");
   }else{
     const invoice={
-      number:nextInvoiceNumber(),createdAt:new Date().toISOString(),status:"pending",driverName:"",...customer,
+      number:await nextInvoiceNumber(),createdAt:new Date().toISOString(),status:"pending",driverName:"",...customer,
       lines,total:invoiceAmount,
       transactions:[{at:new Date().toISOString(),label:"Order Created"}]
     };
     invoices.unshift(invoice);
-    try{saveInvoices();}catch(error){invoices.shift();alert("Could not save invoice. Browser storage may be full or disabled.");console.error(error);return;}
+    try{await saveInvoices();}catch(error){invoices.shift();console.error(error);return;}
     alert("Invoice "+invoice.number+" created successfully. It is now in Pending.");
   }
   resetInvoiceForm();updateInvoiceCount();renderInvoiceList();showTab("invoices");
@@ -1267,7 +1377,7 @@ function updateWorkflowCounts(){
   invoices.forEach(i=>{const s=i.status||"pending";if(counts[s]!==undefined)counts[s]++;});
   Object.entries(counts).forEach(([s,count])=>{const el=$(s+"Count");if(el)el.textContent=String(count);});
 }
-function saveAndRefresh(){saveInvoices();updateInvoiceCount();updateWorkflowCounts();renderInvoiceList();["pending","partial","ready","under","completed","cancelled"].forEach(renderStatusList);}
+async function saveAndRefresh(){await saveInvoices();renderAllInvoiceViews();}
 
 function editInvoice(number){
   const invoice=invoices.find(entry=>entry.number===number);
@@ -1312,7 +1422,7 @@ function cancelInvoice(number){
   if(!confirm("Cancel order "+number+"? It will move to the Cancelled tab."))return;
   const old=invoice.status;invoice.status="cancelled";invoice.cancelledAt=new Date().toISOString();
   invoice.transactions=[...(invoice.transactions||[]),{at:invoice.cancelledAt,label:"Order Cancelled"}];
-  try{saveAndRefresh();}catch(error){invoice.status=old;alert("Could not update order status. Please check browser storage.");console.error(error);}
+  saveAndRefresh().catch(error=>{invoice.status=old;renderAllInvoiceViews();console.error(error);});
 }
 
 function buildOrderText(invoice){
@@ -1358,14 +1468,14 @@ $("copyOrderText").addEventListener("click",async()=>{
   }
   else $("copyOrderStatus").textContent="Text selected. Press Ctrl+C to copy, then enter driver name.";
 });
-$("dispatchOrderBtn").addEventListener("click",()=>{
+$("dispatchOrderBtn").addEventListener("click",async()=>{
   const name=$("dispatchDriver").value.trim();if(!orderTextCopied){alert("Please copy the order text first.");return;}
   if(!name){alert("Please enter the driver name.");$("dispatchDriver").focus();return;}
   const invoice=invoices.find(i=>i.number===orderTextInvoiceNumber);if(!invoice)return;
   invoice.driverName=name;invoice.status="under";invoice.dispatchedAt=new Date().toISOString();
   invoice.transactions=[...(invoice.transactions||[]),{at:invoice.dispatchedAt,label:"Order Dispatched"}];
-  try{saveAndRefresh();closeOrderTextModal();showTab("under");alert("Order "+invoice.number+" dispatched to "+name+".");}
-  catch(error){alert("Could not dispatch order. Please check browser storage.");console.error(error);}
+  try{await saveAndRefresh();closeOrderTextModal();showTab("under");alert("Order "+invoice.number+" dispatched to "+name+".");}
+  catch(error){console.error(error);}
 });
 
 // Preparation: scan/select each item, confirm with +, and validate SKU and exact quantities.
@@ -1426,7 +1536,7 @@ function renderPrepareSummary(invoice){
   $("prepareSummaryRows").querySelectorAll("[data-clear-prepared]").forEach(button=>button.addEventListener("click",()=>{
     const key=button.dataset.clearPrepared;
     invoice.preparedItems=(invoice.preparedItems||[]).filter(item=>String(item.sku).trim().toLowerCase()!==key);
-    try{saveInvoices();renderPrepareSummary(invoice);renderPrepareRows();}catch(error){alert("Could not update prepared items.");console.error(error);}
+    saveInvoices().then(()=>{renderPrepareSummary(invoice);renderPrepareRows();}).catch(error=>console.error(error));
   }));
 }
 function expectedQuantityMap(invoice){const map={};invoice.lines.forEach(line=>{const key=String(line.sku).trim().toLowerCase();map[key]=(map[key]||0)+Math.max(1,Number(line.quantity)||1);});return map;}
@@ -1450,13 +1560,13 @@ function updatePrepareCompletion(){
   $("finishPrepareBtn").disabled=!complete;
   if(complete)$("prepareStatus").textContent="All invoice items and quantities match. You can prepare this order.";
 }
-$("finishPrepareBtn").addEventListener("click",()=>{
+$("finishPrepareBtn").addEventListener("click",async()=>{
   const invoice=invoices.find(i=>i.number===preparingInvoiceNumber);if(!invoice||$("finishPrepareBtn").disabled)return;
   const merged=new Map((invoice.preparedItems||[]).map(item=>[String(item.sku).toLowerCase(),{...item}]));
   prepareRows.filter(r=>r.confirmed).forEach(r=>{const key=String(r.item.sku).toLowerCase(),existing=merged.get(key);merged.set(key,{sku:r.item.sku,name:r.item.name,quantity:(existing?.quantity||0)+r.quantity});});
   invoice.preparedItems=[...merged.values()];invoice.status="ready";invoice.preparedAt=new Date().toISOString();
   invoice.transactions=[...(invoice.transactions||[]),{at:invoice.preparedAt,label:"Order Prepared"}];
-  try{saveAndRefresh();showTab("ready");alert("All required items are prepared. Order "+invoice.number+" is Ready for Delivery.");}catch(error){alert("Could not update order status.");console.error(error);}
+  try{await saveAndRefresh();showTab("ready");alert("All required items are prepared. Order "+invoice.number+" is Ready for Delivery.");}catch(error){console.error(error);}
 });
 
 // Completion view: only payment method and driver name are editable.
@@ -1468,14 +1578,14 @@ function startComplete(number){
   $("completeRows").innerHTML=invoice.lines.map(line=>{const q=Math.max(1,Number(line.quantity)||1);return `<tr><td>${escapeHtml(line.sku)}</td><td class="item-name">${escapeHtml(line.name)}</td><td>${q}</td><td>${money(line.retailTotal??line.retail*q)}</td><td>${money(line.vat)}%</td><td>${money(line.priceVatTotal??line.priceVat*q)}</td></tr>`;}).join("");
   $("completeTotal").textContent=money(invoice.total)+" AED";showTab("complete");
 }
-$("completeOrderBtn").addEventListener("click",()=>{
+$("completeOrderBtn").addEventListener("click",async()=>{
   const invoice=invoices.find(i=>i.number===completingInvoiceNumber);if(!invoice)return;
   const driver=$("completeDriver").value.trim(),payment=$("completePayment").value;
   if(!driver){alert("Please enter the driver name.");$("completeDriver").focus();return;}
   if(!payment){alert("Please select the payment method.");$("completePayment").focus();return;}
   invoice.driverName=driver;invoice.paymentMethod=payment;invoice.status="completed";invoice.completedAt=new Date().toISOString();
   invoice.transactions=[...(invoice.transactions||[]),{at:invoice.completedAt,label:"Order Completed"}];
-  try{saveAndRefresh();showTab("completed");alert("Order "+invoice.number+" marked as Completed.");}catch(error){alert("Could not complete order.");console.error(error);}
+  try{await saveAndRefresh();showTab("completed");alert("Order "+invoice.number+" marked as Completed.");}catch(error){console.error(error);}
 });
 
 function printInvoice(number){
@@ -1685,6 +1795,7 @@ renderInvoiceList();
 ["pending","partial","ready","under","completed","cancelled"].forEach(renderStatusList);
 loadDatabase();
 loadUnitDatabase();
+startCloudSync();
 </script>
 </body>
 </html>
