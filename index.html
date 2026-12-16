@@ -197,8 +197,10 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 @media(max-width:900px){.customer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Center both headings and values for all four numeric invoice columns. */
-#invoiceEditorCard table thead th:nth-child(3),#invoiceEditorCard table thead th:nth-child(4),#invoiceEditorCard table thead th:nth-child(5),#invoiceEditorCard table thead th:nth-child(6),
-#invoiceRows td:nth-child(3),#invoiceRows td:nth-child(4),#invoiceRows td:nth-child(5),#invoiceRows td:nth-child(6){text-align:center!important}
+#invoiceEditorCard table thead th:nth-child(3),#invoiceEditorCard table thead th:nth-child(4),#invoiceEditorCard table thead th:nth-child(5),#invoiceEditorCard table thead th:nth-child(6),#invoiceEditorCard table thead th:nth-child(7),
+#invoiceRows td:nth-child(3),#invoiceRows td:nth-child(4),#invoiceRows td:nth-child(5),#invoiceRows td:nth-child(6),#invoiceRows td:nth-child(7){text-align:center!important}
+.unit-select{width:86px;max-width:100%;padding:8px 5px;border:1px solid #cbd8d2;border-radius:8px;background:#fff;color:#1d2926;font-size:13px;font-weight:700}
+.unit-label{display:inline-block;min-width:48px;padding:6px 8px;border-radius:7px;background:#f1f5f3;color:#52635d;font-size:12px;font-weight:700}
 #invoiceRows .quantity-input{text-align:center;font-weight:750;font-variant-numeric:tabular-nums}
 </style>
 </head>
@@ -266,7 +268,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
   <div class="table-wrap">
     <table aria-label="Invoice items">
       <thead><tr>
-        <th>SKU / Barcode / Item Name</th><th>Item Name</th><th>Quantity</th>
+        <th>SKU / Barcode / Item Name</th><th>Item Name</th><th>Unit</th><th>Quantity</th>
         <th>Retail Total</th><th>VAT %</th><th>Price with VAT Total</th><th>Actions</th>
       </tr></thead>
       <tbody id="invoiceRows"></tbody>
@@ -376,12 +378,12 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
     <div class="field"><label for="completePayment">Payment Method</label><select id="completePayment" style="width:100%;padding:11px;border:1px solid #cbd8d2;border-radius:8px;font-size:14px;background:white"><option value="">Choose payment method</option><option>Cash</option><option>Visa</option><option>Payby</option><option>Online</option></select></div>
     <div class="field"><label for="completeDriver">Driver Name</label><input id="completeDriver" type="text" placeholder="Enter driver name"></div>
   </div></div>
-  <div class="table-wrap"><table><thead><tr><th>SKU</th><th>Item Name</th><th>Quantity</th><th>Retail Total</th><th>VAT %</th><th>Price with VAT Total</th></tr></thead><tbody id="completeRows"></tbody></table></div>
+  <div class="table-wrap"><table><thead><tr><th>SKU</th><th>Item Name</th><th>Unit</th><th>Quantity</th><th>Retail Total</th><th>VAT %</th><th>Price with VAT Total</th></tr></thead><tbody id="completeRows"></tbody></table></div>
   <div class="detail-total"><span>Total amount:</span><span id="completeTotal">0.00 AED</span></div>
   <div class="actions"><button id="completeOrderBtn" class="primary-btn" type="button">Complete Order</button></div>
 </div></section><section id="detailPanel" class="panel"><div class="card">
 <div class="detail-head"><div><h2 id="detailTitle">Invoice details</h2><div id="detailMeta" class="detail-meta"></div></div><div id="detailStatusBox" class="detail-status-box"><div style="font-size:11px;font-weight:800;color:var(--muted);margin-bottom:7px">ORDER STATUS</div><span id="detailStatusPill" class="status-pill status-pending">Pending</span></div><button id="backToInvoices" class="secondary-btn">← Back to Invoice List</button></div>
-<div class="table-wrap"><table><thead><tr><th>SKU</th><th>Item Name</th><th>Quantity</th><th>Retail Total</th><th>VAT %</th><th>Price with VAT Total</th></tr></thead><tbody id="detailRows"></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>SKU</th><th>Item Name</th><th>Unit</th><th>Quantity</th><th>Retail Total</th><th>VAT %</th><th>Price with VAT Total</th></tr></thead><tbody id="detailRows"></tbody></table></div>
 <div class="detail-total"><span>Total amount:</span><span id="detailTotal">0.00 AED</span></div>
 <div style="border-top:1px solid var(--border);padding-top:16px;margin-top:8px">
   <button id="toggleOrderTransactions" class="secondary-btn" type="button" aria-expanded="false">＋ Show Order Transactions</button>
@@ -444,6 +446,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 "use strict";
 
 const DATABASE_URL="./APG%20Master.json";
+const UNIT_DATABASE_URL="./Unit%20dose%281%29.json";
 const INVOICES_KEY="pharmacyPlanB_invoices_v1";
 const SERIAL_KEY="pharmacyPlanB_nextInvoiceSerial_v1";
 const REFERRAL_BRANCHES=[
@@ -452,6 +455,8 @@ const REFERRAL_BRANCHES=[
 const RESET_PASSWORD="221098";
 
 let items=[];
+let unitRulesBySku=new Map();
+let unitDatabaseReady=false;
 let invoiceLines=[];
 let invoices=loadInvoices();
 let editingInvoiceNumber=null;
@@ -507,6 +512,34 @@ async function loadDatabase(){
     status.textContent="Could not load APG Master.json. Check file name and location.";
     status.classList.add("error");
     $("createInvoiceBtn").disabled=true;
+  }
+}
+async function loadUnitDatabase(){
+  const status=$("databaseStatus");
+  try{
+    const response=await fetch(UNIT_DATABASE_URL,{cache:"no-store"});
+    if(!response.ok)throw new Error("HTTP "+response.status);
+    const data=await response.json();
+    if(!Array.isArray(data))throw new Error("JSON root must be an array.");
+    unitRulesBySku=new Map();
+    data.forEach(raw=>{
+      const sku=String(raw["Proactive ID"]??"").trim().toLowerCase();
+      if(!sku||unitRulesBySku.has(sku))return;
+      const count=Number(raw["No. of strips / units"]);
+      unitRulesBySku.set(sku,{
+        sellByStrip:String(raw["sell by strip"]??"").trim().toLowerCase(),
+        sellByUnit:String(raw["sell by unit dose"]??"").trim().toLowerCase(),
+        count:Number.isFinite(count)&&count>0?count:0
+      });
+    });
+    unitDatabaseReady=true;
+    status.textContent=`Databases ready · ${items.length.toLocaleString()} items · ${unitRulesBySku.size.toLocaleString()} unit rules`;
+    if(invoiceLines.some(line=>line.item))renderInvoiceRows();
+  }catch(error){
+    console.error("Unit dose database could not be loaded:",error);
+    unitDatabaseReady=false;
+    status.textContent="APG Master ready · Unit dose.json not loaded (Box-only mode)";
+    status.classList.add("error");
   }
 }
 function showTab(tabName){
@@ -605,7 +638,7 @@ function selectReferralBranch(){
   if(branchAutoLineSku){index=invoiceLines.findIndex(line=>line.item&&!line.committed&&line.item.sku===branchAutoLineSku);}
   if(index<0)index=invoiceLines.findIndex(line=>!line.item&&!String(line.query||"").trim());
   if(index<0){invoiceLines.push(createBlankLine());index=invoiceLines.length-1;}
-  invoiceLines[index]={item,query:"",quantity:0,committed:false};
+  invoiceLines[index]={item,query:"",quantity:0,committed:false,unit:"Box",unitCount:(getUnitRule(item)?.count||null)};
   branchAutoLineSku=item.sku;
   renderInvoiceRows();
   const quantityInput=$("invoiceRows").querySelector(`[data-quantity="${index}"]`);
@@ -636,6 +669,39 @@ function positionSuggestions(index){
   dropdown.style.overflowY="auto";
 }
 
+function getUnitRule(item){
+  if(!item)return null;
+  return unitRulesBySku.get(String(item.sku||"").trim().toLowerCase())||null;
+}
+function getLineUnitOptions(line){
+  const rule=getUnitRule(line.item);
+  if(!rule)return ["Box"];
+  if(rule.sellByStrip==="yes"&&rule.count>0)return ["Box","Strip"];
+  if(rule.sellByUnit==="yes"&&rule.count>0)return ["Box","Unit"];
+  return ["Box"];
+}
+function getLineDivisor(line){
+  if(!line||!line.item)return 1;
+  const rule=getUnitRule(line.item);
+  const unit=String(line.unit||"Box").toLowerCase();
+  if(unit==="box")return 1;
+  if(line.unitCount>0)return Number(line.unitCount);
+  if(rule&&rule.count>0)return Number(rule.count);
+  return 1;
+}
+function getLinePriceVat(line,quantity){
+  if(!line||!line.item)return 0;
+  return (Number(line.item.priceVat)||0)*Math.max(0,Number(quantity)||0)/getLineDivisor(line);
+}
+function setLineUnit(index,value){
+  const line=invoiceLines[index];
+  if(!line)return;
+  const options=getLineUnitOptions(line);
+  line.unit=options.includes(value)?value:"Box";
+  const rule=getUnitRule(line.item);
+  line.unitCount=rule&&rule.count?rule.count:null;
+  renderInvoiceRows();
+}
 function renderInvoiceRows(){
   closeAllSuggestions();
   const tbody=$("invoiceRows");
@@ -656,11 +722,16 @@ function renderInvoiceRows(){
         </div>
       </td>
       <td class="data-cell item-name ${item?"":"empty-value"}">${item?escapeHtml(item.name):"—"}</td>
+      <td class="unit-cell">${item?(()=>{
+        const options=getLineUnitOptions(line);
+        const selected=options.includes(line.unit||"Box")?(line.unit||"Box"):"Box";
+        return options.length>1?`<select class="unit-select" data-unit="${index}" aria-label="Selling unit">${options.map(option=>`<option value="${option}" ${option===selected?"selected":""}>${option}</option>`).join("")}</select>`:`<span class="unit-label">Box</span>`;
+      })():"—"}</td>
       <td><input type="number" class="quantity-input" data-quantity="${index}" min="0" step="1"
         value="${quantity}" ${item?"":"disabled"} style="width:80px;padding:9px;border:1px solid #cbd8d2;border-radius:8px"></td>
       <td class="data-cell">${item?money(item.retail):"—"}</td>
       <td class="data-cell">${item?money(item.vat)+"%":"—"}</td>
-      <td class="data-cell">${item?money(item.priceVat*quantity):"—"}</td>
+      <td class="data-cell">${item?money(getLinePriceVat(line,quantity)):"—"}</td>
       <td><div class="row-button-group">
         ${index===invoiceLines.length-1&&item?`<button class="add-btn" type="button" title="Add the next item row" aria-label="Add next item row" data-add="${index}">+</button>`:""}
         <button class="remove-row-btn" type="button" title="Remove this item row" aria-label="Remove item row" data-remove="${index}">×</button>
@@ -680,6 +751,11 @@ function renderInvoiceRows(){
     input.addEventListener("input",onSearchInput);
     input.addEventListener("keydown",onSearchKeydown);
   });
+  tbody.querySelectorAll(".unit-select").forEach(select=>{
+    select.addEventListener("change",event=>{
+      setLineUnit(Number(event.currentTarget.dataset.unit),event.currentTarget.value);
+    });
+  });
   tbody.querySelectorAll(".quantity-input").forEach(input=>{
     input.addEventListener("input",event=>{
       const index=Number(event.currentTarget.dataset.quantity);
@@ -691,8 +767,8 @@ function renderInvoiceRows(){
         if(item){
           // Retail is the item's unit retail price; only the VAT-inclusive total
           // changes with quantity (and remains zero when quantity is zero).
-          row.cells[3].textContent=money(item.retail);
-          row.cells[5].textContent=money(item.priceVat*value);
+          row.cells[4].textContent=money(item.retail);
+          row.cells[6].textContent=money(getLinePriceVat(invoiceLines[index],value));
         }
         updateTotal();
       }
@@ -809,11 +885,11 @@ function onSearchKeydown(event){
 }
 function selectItem(index,item){
   const quantity=Number.isFinite(Number(invoiceLines[index]?.quantity))?Math.max(0,Number(invoiceLines[index].quantity)):0;
-  invoiceLines[index]={item,query:"",quantity,committed:false};
+  invoiceLines[index]={item,query:"",quantity,committed:false,unit:"Box",unitCount:(getUnitRule(item)?.count||null)};
   renderInvoiceRows();
 }
 function updateTotal(){
-  const total=invoiceLines.reduce((sum,line)=>sum+(line.item&&line.committed?line.item.priceVat*Math.max(0,Number(line.quantity)||0):0),0);
+  const total=invoiceLines.reduce((sum,line)=>sum+(line.item&&line.committed?getLinePriceVat(line,Math.max(0,Number(line.quantity)||0)):0),0);
   $("invoiceTotal").textContent=money(total)+" AED";
   const hasCommitted=invoiceLines.some(line=>line.item&&line.committed);
   // The Create/Update Invoice button is enabled only after at least one item
@@ -961,7 +1037,8 @@ function createInvoice(){
     return{
       sku:line.item.sku,name:line.item.name,retail:line.item.retail,
       vat:line.item.vat,priceVat:line.item.priceVat,quantity,
-      retailTotal:line.item.retail,priceVatTotal:line.item.priceVat*quantity
+      unit:line.unit||"Box",unitCount:getLineDivisor(line),
+      retailTotal:line.item.retail,priceVatTotal:getLinePriceVat(line,quantity)
     };
   });
   if(!lines.length){alert("Please add at least one item before saving the invoice.");return;}
@@ -1220,7 +1297,8 @@ function editInvoice(number){
       sku:line.sku,name:line.name,retail:Number(line.retail)||0,
       vat:Number(line.vat)||0,priceVat:Number(line.priceVat)||0,barcode:"",barcode2:""
     },
-    query:line.sku,quantity:Math.max(1,Number(line.quantity)||1),committed:true
+    query:line.sku,quantity:Math.max(1,Number(line.quantity)||1),committed:true,
+    unit:line.unit||"Box",unitCount:Number(line.unitCount)||null
   }));
   if(!invoiceLines.length)invoiceLines=[createBlankLine()];
   invoiceLines.push(createBlankLine());
@@ -1411,12 +1489,12 @@ function printInvoice(number){
   const date=formatDate(invoice.createdAt);
   const rows=invoice.lines.map(line=>{
     const qty=Math.max(1,Number(line.quantity)||1);
-    const unit=Number(line.priceVat)||0;
-    const total=line.priceVatTotal??unit*qty;
+    const total=line.priceVatTotal??(Number(line.priceVat)||0)*qty;
+    const unit=qty>0?total/qty:(Number(line.priceVat)||0);
     return`
       <tr>
         <td class="product">${escapeHtml(line.name)}</td>
-        <td class="qty">${qty}</td>
+        <td class="qty">${qty} ${escapeHtml(line.unit||"Box")}</td>
         <td class="unit">${money(unit)}</td>
         <td class="amount">${money(total)}</td>
       </tr>`;
@@ -1553,6 +1631,7 @@ function openInvoice(number){
     return`<tr>
       <td class="data-cell">${escapeHtml(line.sku)}</td>
       <td class="item-name">${escapeHtml(line.name)}</td>
+      <td class="data-cell">${escapeHtml(line.unit||"Box")}</td>
       <td class="data-cell">${quantity}</td>
       <td class="data-cell">${money(retailTotal)}</td>
       <td class="data-cell">${money(line.vat)}%</td>
@@ -1605,6 +1684,7 @@ updateWorkflowCounts();
 renderInvoiceList();
 ["pending","partial","ready","under","completed","cancelled"].forEach(renderStatusList);
 loadDatabase();
+loadUnitDatabase();
 </script>
 </body>
 </html>
