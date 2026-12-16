@@ -1095,7 +1095,16 @@ function resetInvoiceForm(){
   renderInvoiceRows();
   document.querySelectorAll("#invoiceRows .search-input").forEach(input=>{input.value="";input.setAttribute("autocomplete","off");input.readOnly=true;});
 }
+let invoiceSaveInProgress=false;
 async function createInvoice(){
+  // Lock synchronously before any validation, modal handling, or async work.
+  // This prevents rapid double-clicks from starting a second invoice save.
+  if(invoiceSaveInProgress)return;
+  invoiceSaveInProgress=true;
+  const createButton=$("createInvoiceBtn");
+  const originalButtonText=editingInvoiceNumber?"Update Invoice":"Create Invoice";
+  createButton.disabled=true;
+  createButton.textContent="Saving...";
   try {
   const unconfirmed=invoiceLines.map((line,index)=>({line,index})).filter(({line})=>line.item&&!line.committed);
   if(unconfirmed.length){
@@ -1204,6 +1213,12 @@ async function createInvoice(){
   }
   resetInvoiceForm();updateInvoiceCount();renderInvoiceList();showTab("invoices");
   } catch(error) { console.error("Invoice create/update failed:",error); alert("The invoice could not be saved: "+(error?.message||error)); }
+  finally {
+    invoiceSaveInProgress=false;
+    createButton.textContent=editingInvoiceNumber?"Update Invoice":"Create Invoice";
+    // Recalculate the normal enabled/disabled state from the current form.
+    updateTotal();
+  }
 }
 $("channelSource").addEventListener("input",updateChannelFields);
 $("channelSource").addEventListener("change",updateChannelFields);
