@@ -25,7 +25,7 @@ h1{font-size:25px;margin:0}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:20px}
 .section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
 h2{margin:0;font-size:19px}
-.status{font-size:13px;color:var(--muted)}.status.error{color:var(--danger)}
+.status{font-size:13px;color:var(--muted)}.status.error{color:var(--danger)}#cloudStatus{font-weight:700}
 .table-wrap{overflow-x:auto;overflow-y:visible}
 table{width:100%;border-collapse:collapse;min-width:850px}
 th{text-align:left;font-size:12px;color:#52635d;text-transform:uppercase;letter-spacing:.035em;background:#f7faf8;padding:12px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
@@ -203,12 +203,12 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 .unit-label{display:inline-block;min-width:48px;padding:6px 8px;border-radius:7px;background:#f1f5f3;color:#52635d;font-size:12px;font-weight:700}
 #invoiceRows .quantity-input{text-align:center;font-weight:750;font-variant-numeric:tabular-nums}
 
-.offer-info-btn{margin-left:6px;border:0;border-radius:7px;background:#fff5d8;color:#946200;padding:3px 6px;cursor:pointer;font-size:12px;vertical-align:middle}
-.price-edit-btn{margin-left:6px;border:0;border-radius:7px;background:#eaf3f0;color:#087f70;padding:4px 7px;cursor:pointer;font-size:13px}
-.price-override-tag{display:inline-block;margin-left:5px;padding:2px 5px;border-radius:5px;background:#fff3dc;color:#8b5a00;font-size:9px;font-weight:800}
-.price-total-cell{white-space:nowrap}
-#manualPriceModal .field{margin-top:10px}
-#manualPriceModal .field input,#manualPriceModal .field textarea{width:100%;padding:11px;border:1px solid #cbd8d2;border-radius:8px;font:14px Arial, sans-serif}
+.price-edit-btn,.offer-info-btn{border:0;border-radius:7px;padding:4px 7px;margin-left:5px;cursor:pointer;font-size:12px;font-weight:800}
+.price-edit-btn{background:#eaf5f2;color:#087f70}.offer-info-btn{background:#fff5d9;color:#8a6200}
+.price-override-tag{display:inline-block;margin-left:5px;padding:2px 5px;border-radius:5px;background:#e8f4ff;color:#245f91;font-size:9px;font-weight:800}
+.discount-input{width:68px;padding:7px 5px;border:1px solid #dce5ed;border-radius:8px;text-align:center;font-size:12px}
+#manualPriceModal .field input,#manualPriceModal .field textarea{width:100%;padding:11px;border:1px solid #dce5ed;border-radius:9px;font:13px Arial,sans-serif}
+.offer-active-name{display:inline}
 </style>
 </head>
 <body>
@@ -218,7 +218,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
     <div class="brand-line"><div class="brand-mark">P</div><h1>Pharmacy Sales – Plan B</h1></div>
     <p class="subtitle">Backup invoice system · APG Master item database</p>
   </div>
-  <button id="openResetInvoices" class="danger-btn primary-btn header-reset-btn" type="button">Reset All Invoices</button>
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span id="cloudStatus" class="status" role="status" aria-live="polite">Connecting to shared database…</span><button id="openResetInvoices" class="danger-btn primary-btn header-reset-btn" type="button">Reset All Invoices</button></div>
 </header>
 
 <nav class="tabs" aria-label="Order workflow tabs">
@@ -276,7 +276,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
     <table aria-label="Invoice items">
       <thead><tr>
         <th>SKU / Barcode / Item Name</th><th>Item Name</th><th>Unit</th><th>Quantity</th>
-        <th>Retail Total</th><th>VAT %</th><th>Price with VAT Total</th><th>Actions</th>
+        <th>Retail Total</th><th>VAT %</th><th>Discount (%)</th><th>Price with VAT Total</th><th>Actions</th>
       </tr></thead>
       <tbody id="invoiceRows"></tbody>
     </table>
@@ -291,7 +291,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
     <button id="cancelEditBtn" class="secondary-btn" style="display:none">Cancel Edit</button>
     <button id="createInvoiceBtn" class="primary-btn" disabled>Create Invoice</button>
   </div>
-  <p class="notice">Search using SKU, item name, or barcode. A barcode scanner that types into the search field and sends Enter is supported. Invoice records are saved in this browser on this device.</p>
+  <p class="notice">Search using SKU, item name, or barcode. A barcode scanner that types into the search field and sends Enter is supported. Invoices are shared live through Firebase Firestore across connected work PCs.</p>
 </div>
 </section><section id="invoicesPanel" class="panel active">
 <div class="card">
@@ -408,7 +408,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
       <h2 id="resetInvoicesTitle">Reset All Invoices</h2>
       <button id="closeResetInvoices" class="modal-close" type="button" aria-label="Close">×</button>
     </div>
-    <p class="modal-hint" style="color:#b42318;font-weight:700">Warning: This permanently deletes every saved invoice and all its workflow/delivery details from this browser.</p>
+    <p class="modal-hint" style="color:#b42318;font-weight:700">Warning: This permanently deletes every shared invoice and all its workflow/delivery details from every PC.</p>
     <p class="modal-hint">Enter the reset password to continue. The next invoice number will restart at <strong>0001</strong>. Your APG Master item database will not be deleted.</p>
     <div class="field"><label for="resetInvoicesPassword">Reset Password</label><input id="resetInvoicesPassword" type="password" autocomplete="current-password" placeholder="Enter reset password" style="width:100%;padding:11px;border:1px solid #cbd8d2;border-radius:8px;font-size:14px"></div>
     <div id="resetInvoicesError" class="copy-status" style="color:#b42318;text-align:left" aria-live="polite"></div>
@@ -452,22 +452,24 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 
 <div id="manualPriceModal" class="modal-backdrop" style="display:none" role="dialog" aria-modal="true" aria-labelledby="manualPriceTitle">
   <div class="order-text-modal">
-    <div class="modal-heading"><h2 id="manualPriceTitle">Override final price</h2><button id="manualPriceClose" class="modal-close" type="button">×</button></div>
+    <div class="modal-heading"><h2 id="manualPriceTitle">Edit final price</h2><button id="manualPriceClose" class="modal-close" type="button">×</button></div>
     <p id="manualPriceLineLabel" class="modal-hint"></p>
-    <div class="field"><label for="manualPriceInput">Final price including VAT (AED) *</label><input id="manualPriceInput" type="number" min="0" step="0.01" style="width:100%"></div>
-    <div class="field" style="margin-top:12px"><label for="manualPriceReason">Reason (required) *</label><textarea id="manualPriceReason" rows="3" placeholder="Enter reason for price override" style="width:100%;padding:11px;border:1px solid #cbd8d2;border-radius:8px"></textarea></div>
-    <p class="modal-hint">This changes only the final VAT-inclusive line price. Retail Price and Discount (%) are not changed.</p>
-    <div class="modal-actions"><button id="manualPriceNo" class="secondary-btn" type="button">No</button><button id="manualPriceYes" class="primary-btn" type="button" disabled>Yes, apply price</button></div>
+    <div class="field"><label for="manualPriceInput">Final price including VAT (AED) *</label><input id="manualPriceInput" type="number" min="0" step="0.01"></div>
+    <div class="field" style="margin-top:12px"><label for="manualPriceReason">Reason (required) *</label><textarea id="manualPriceReason" rows="3" placeholder="Enter reason for price override"></textarea></div>
+    <p class="modal-hint">This is a direct final-line price override. Retail Price and Discount (%) remain unchanged.</p>
+    <div class="modal-actions"><button id="manualPriceNo" class="secondary-btn" type="button">No</button><button id="manualPriceYes" class="primary-btn" type="button" disabled>Yes</button></div>
   </div>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script>
 "use strict";
 
 const DATABASE_URL="./APG%20Master.json";
-const UNIT_DATABASE_URL="./Unit%20dose%281%29.json";
-// Monthly offers workbook: upload this exact filename beside index.html later.
+const UNIT_DATABASE_URL="./Unit%20dose.json";
 const OFFERS_WORKBOOK_URL="./Monthly%20Offers.xlsx";
 const INVOICES_KEY="pharmacyPlanB_invoices_v1";
 const SERIAL_KEY="pharmacyPlanB_nextInvoiceSerial_v1";
@@ -503,7 +505,117 @@ function loadInvoices(){
     return Array.isArray(saved)?saved.map(invoice=>({...invoice,status:invoice.status||"pending",driverName:invoice.driverName||"",salesman:invoice.salesman||"",preparedItems:Array.isArray(invoice.preparedItems)?invoice.preparedItems:[]})):[];
   }catch(error){console.error(error);return[];}
 }
-function saveInvoices(){localStorage.setItem(INVOICES_KEY,JSON.stringify(invoices));}
+// Firebase shared database. Anonymous sign-in runs silently; there is no staff login screen.
+const firebaseConfig={
+  apiKey:"AIzaSyCCRIo9vHyGm60L0pHq1n_CQMPejvyk5CI",
+  authDomain:"plan-b-98286.firebaseapp.com",
+  projectId:"plan-b-98286",
+  storageBucket:"plan-b-98286.firebasestorage.app",
+  messagingSenderId:"37230494203",
+  appId:"1:37230494203:web:163a3fff7605d233dd0b5e",
+  measurementId:"G-XQVWH6Y7J4"
+};
+firebase.initializeApp(firebaseConfig);
+const cloudAuth=firebase.auth();
+const cloudDb=firebase.firestore();
+const invoiceCollection=cloudDb.collection("invoices");
+const cloudMetaRef=cloudDb.collection("metadata").doc("system");
+let cloudReady=false;
+let lastCloudInvoices=new Map();
+let cloudUnsubscribe=null;
+let cloudWriteQueue=Promise.resolve();
+function setCloudStatus(message,isError=false){
+  const el=$("cloudStatus");if(!el)return;
+  el.textContent=message;el.classList.toggle("error",!!isError);
+}
+function invoiceDocId(invoice){return String(invoice.number||"").replace(/[^A-Za-z0-9_-]/g,"_");}
+function renderAllInvoiceViews(){
+  updateInvoiceCount();updateWorkflowCounts();renderInvoiceList();
+  ["pending","partial","ready","under","completed","cancelled"].forEach(renderStatusList);
+}
+async function startCloudSync(){
+  setCloudStatus("Connecting to shared database…");
+  try{
+    await cloudAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+    if(!cloudAuth.currentUser)await cloudAuth.signInAnonymously();
+    // Initialize once. If this is the first shared launch, import invoices already stored
+    // on this browser so the existing data is not silently discarded.
+    const legacyInvoices=loadInvoices();
+    await cloudDb.runTransaction(async transaction=>{
+      const meta=await transaction.get(cloudMetaRef);
+      if(!meta.exists){
+        let nextSerial=1;
+        legacyInvoices.forEach(invoice=>{
+          const n=Number(String(invoice.number||"").replace(/\D/g,""));
+          if(Number.isFinite(n))nextSerial=Math.max(nextSerial,n+1);
+          transaction.set(invoiceCollection.doc(invoiceDocId(invoice)),invoice);
+        });
+        transaction.set(cloudMetaRef,{initialized:true,nextInvoiceSerial:nextSerial,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+      }
+    });
+    cloudUnsubscribe=invoiceCollection.onSnapshot(snapshot=>{
+      const incoming=new Map();
+      snapshot.forEach(doc=>incoming.set(doc.id,doc.data()));
+      // Preserve a document being saved locally until its write has completed.
+      const merged=new Map(incoming);
+      const pendingLocal=new Map(invoices.map(invoice=>[invoiceDocId(invoice),invoice]));
+      pendingCloudIds.forEach(id=>{if(pendingLocal.has(id))merged.set(id,pendingLocal.get(id));else merged.delete(id);});
+      invoices=[...merged.values()].map(invoice=>({...invoice,status:invoice.status||"pending",driverName:invoice.driverName||"",salesman:invoice.salesman||"",preparedItems:Array.isArray(invoice.preparedItems)?invoice.preparedItems:[]})).sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+      lastCloudInvoices=incoming;
+      cloudReady=true;
+      setCloudStatus("● Live sync connected");
+      renderAllInvoiceViews();
+    },error=>{console.error("Firestore listener error:",error);setCloudStatus("Cloud sync error: "+(error.message||"check Firebase rules"),true);});
+  }catch(error){
+    console.error("Firebase initialization failed:",error);
+    cloudReady=false;
+    setCloudStatus("Cloud connection failed — check Firebase setup",true);
+    alert("Could not connect to the shared invoice database. Please check your internet connection, Firebase Anonymous Authentication, and Firestore security rules.\n\n"+(error.message||error));
+  }
+}
+const pendingCloudIds=new Set();
+function saveInvoices(){
+  if(!cloudReady)return Promise.reject(new Error("The shared database is not connected yet. Please wait for the Live sync connected message."));
+  const current=new Map(invoices.map(invoice=>[invoiceDocId(invoice),JSON.parse(JSON.stringify(invoice))]));
+  const changed=[];current.forEach((value,id)=>{if(JSON.stringify(value)!==JSON.stringify(lastCloudInvoices.get(id)))changed.push([id,value]);});
+  const removed=[...lastCloudInvoices.keys()].filter(id=>!current.has(id));
+  if(!changed.length&&!removed.length)return Promise.resolve(true);
+  changed.forEach(([id])=>pendingCloudIds.add(id));removed.forEach(id=>pendingCloudIds.add(id));
+  cloudWriteQueue=cloudWriteQueue.catch(()=>{}).then(async()=>{
+    const batch=cloudDb.batch();
+    changed.forEach(([id,value])=>batch.set(invoiceCollection.doc(id),value));
+    removed.forEach(id=>batch.delete(invoiceCollection.doc(id)));
+    await batch.commit();
+    lastCloudInvoices=current;
+    return true;
+  }).finally(()=>{changed.forEach(([id])=>pendingCloudIds.delete(id));removed.forEach(id=>pendingCloudIds.delete(id));});
+  return cloudWriteQueue.catch(error=>{
+    console.error("Firestore save failed:",error);
+    setCloudStatus("Save failed — "+(error.message||"check connection"),true);
+    alert("Could not save changes to the shared database. Your change may not be shared.\n\n"+(error.message||error));
+    throw error;
+  });
+}
+async function nextInvoiceNumber(){
+  if(!cloudReady)throw new Error("The shared database is not connected yet.");
+  let serial;
+  await cloudDb.runTransaction(async transaction=>{
+    const meta=await transaction.get(cloudMetaRef);
+    serial=Math.max(1,Number(meta.exists?meta.data().nextInvoiceSerial:1)||1);
+    transaction.set(cloudMetaRef,{initialized:true,nextInvoiceSerial:serial+1},{merge:true});
+  });
+  return "INV-"+String(serial).padStart(5,"0");
+}
+async function resetCloudInvoices(){
+  if(!cloudReady)throw new Error("The shared database is not connected yet.");
+  const snapshot=await invoiceCollection.get();
+  const docs=snapshot.docs;
+  for(let i=0;i<docs.length;i+=450){
+    const batch=cloudDb.batch();docs.slice(i,i+450).forEach(doc=>batch.delete(doc.ref));await batch.commit();
+  }
+  await cloudMetaRef.set({initialized:true,nextInvoiceSerial:1,resetAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+  lastCloudInvoices.clear();invoices=[];
+}
 function formatDate(value){
   const date=new Date(value);
   if(Number.isNaN(date.getTime()))return String(value||"");
@@ -597,17 +709,15 @@ $("closeResetInvoices").addEventListener("click",closeResetInvoicesModal);
 $("cancelResetInvoices").addEventListener("click",closeResetInvoicesModal);
 $("resetInvoicesModal").addEventListener("click",event=>{if(event.target===$("resetInvoicesModal"))closeResetInvoicesModal();});
 $("resetInvoicesPassword").addEventListener("keydown",event=>{if(event.key==="Enter")$("confirmResetInvoices").click();});
-$("confirmResetInvoices").addEventListener("click",()=>{
+$("confirmResetInvoices").addEventListener("click",async()=>{
   if($("resetInvoicesPassword").value!==RESET_PASSWORD){
     $("resetInvoicesError").textContent="Incorrect password. No invoices were deleted.";
     $("resetInvoicesPassword").select();
     return;
   }
   try{
-    // Remove every saved invoice and restart the invoice serial at 0001.
-    localStorage.removeItem(INVOICES_KEY);
-    localStorage.setItem(SERIAL_KEY,"1");
-    invoices=[];
+    // Remove every shared invoice and restart the central invoice serial at 00001.
+    await resetCloudInvoices();
     editingInvoiceNumber=null;
     editingInvoiceOriginal=null;
     preparingInvoiceNumber=null;
@@ -620,10 +730,10 @@ $("confirmResetInvoices").addEventListener("click",()=>{
     ["pending","partial","ready","under","completed","cancelled"].forEach(renderStatusList);
     closeResetInvoicesModal();
     showTab("invoices");
-    alert("All invoices have been deleted. Your next invoice will be INV-00001.");
+    alert("All shared invoices have been deleted from every PC. Your next invoice will be INV-00001.");
   }catch(error){
     console.error(error);
-    $("resetInvoicesError").textContent="Reset failed. Browser storage may be unavailable. No success was reported.";
+    $("resetInvoicesError").textContent="Reset failed. Shared invoices were not confirmed as deleted: "+(error.message||error);
   }
 });
 $("backFromPrepare").addEventListener("click",()=>showTab("pending"));
@@ -700,9 +810,13 @@ function getUnitRule(item){
 function getLineUnitOptions(line){
   const rule=getUnitRule(line.item);
   if(!rule)return ["Box"];
-  if(rule.sellByStrip==="yes"&&rule.count>0)return ["Box","Strip"];
-  if(rule.sellByUnit==="yes"&&rule.count>0)return ["Box","Unit"];
-  return ["Box"];
+  // Keep the dropdown order independent of the default selection:
+  // smaller selling units first, and Box always last.
+  const options=[];
+  if(rule.count>0&&rule.sellByStrip==="yes")options.push("Strip");
+  if(rule.count>0&&rule.sellByUnit==="yes")options.push("Unit");
+  options.push("Box");
+  return options;
 }
 function getLineDivisor(line){
   if(!line||!line.item)return 1;
@@ -717,24 +831,29 @@ function getActiveOffer(line){
   if(!line||!line.item)return null;
   const sku=String(line.item.sku||"").trim().toLowerCase();
   const channel=String($("channelSource")?.value||"").trim().toLowerCase();
-  const today=new Date(); today.setHours(0,0,0,0);
+  const today=new Date();today.setHours(0,0,0,0);
   return monthlyOffers.find(o=>{
     if(String(o.sku||"").trim().toLowerCase()!==sku)return false;
-    if(o.channelSource && String(o.channelSource).trim().toLowerCase()!=="all" && String(o.channelSource).trim().toLowerCase()!==channel)return false;
-    const from=o.activeFrom?new Date(o.activeFrom):null, to=o.activeTo?new Date(o.activeTo):null;
-    if(from&&!isNaN(from)&&today<new Date(from.getFullYear(),from.getMonth(),from.getDate()))return false;
-    if(to&&!isNaN(to)){to.setHours(23,59,59,999);if(today>to)return false;}
+    if(o.channelSource&&o.channelSource.toLowerCase()!=="all"&&o.channelSource.toLowerCase()!==channel)return false;
+    const from=parseOfferDate(o.activeFrom),to=parseOfferDate(o.activeTo);
+    if(from&&today<from)return false;
+    if(to){to.setHours(23,59,59,999);if(today>to)return false;}
     return true;
   })||null;
 }
+function parseOfferDate(value){
+  if(!value)return null;
+  let d=value instanceof Date?new Date(value):new Date(value);
+  if(Number.isNaN(d.getTime())&&typeof value==="number")d=new Date(Date.UTC(1899,11,30)+value*86400000);
+  if(Number.isNaN(d.getTime()))return null;
+  d.setHours(0,0,0,0);return d;
+}
 function getOfferAdjustedQuantity(line,quantity){
-  const q=Math.max(0,Number(quantity)||0),o=getActiveOffer(line);
-  if(!o||q<=0)return q;
+  const q=Math.max(0,Number(quantity)||0),o=getActiveOffer(line);if(!o||q<=0)return q;
   const type=String(o.offerType||"").toLowerCase().replace(/[^a-z]/g,"");
   const buy=Math.max(0,Number(o.buyQty)||0),get=Math.max(0,Number(o.getQty)||0);
-  if((type.includes("buyget")||type.includes("bogo")||type.includes("buyxgety"))&&buy>0&&get>0){
-    const bundles=Math.floor(q/(buy+get));
-    return q-bundles*get;
+  if((type.includes("buyget")||type.includes("bogo")||type.includes("buyxgety")||(buy>0&&get>0))&&buy>0&&get>0){
+    const bundles=Math.floor(q/(buy+get));return q-bundles*get;
   }
   return q;
 }
@@ -742,13 +861,11 @@ function getLinePriceVat(line,quantity){
   if(!line||!line.item)return 0;
   if(line.manualPriceVatTotal!==null&&line.manualPriceVatTotal!==undefined&&Number.isFinite(Number(line.manualPriceVatTotal)))return Math.max(0,Number(line.manualPriceVatTotal));
   const adjusted=getOfferAdjustedQuantity(line,quantity);
-  const o=getActiveOffer(line);
   let total=(Number(line.item.priceVat)||0)*adjusted/getLineDivisor(line);
-  if(o){
-    const type=String(o.offerType||"").toLowerCase();
-    const pct=Number(o.discountPercent)||0;
-    if((type.includes("discount")||type.includes("percent"))&&pct>0)total*=Math.max(0,1-pct/100);
-  }
+  const manualDiscount=Math.max(0,Math.min(100,Number(line.discountPercent)||0));
+  total*=1-manualDiscount/100;
+  const offer=getActiveOffer(line),offerPct=Number(offer?.discountPercent)||0;
+  if(offerPct>0)total*=Math.max(0,1-offerPct/100);
   return total;
 }
 function showOfferInfo(index){
@@ -758,15 +875,14 @@ function showOfferInfo(index){
   alert(details);
 }
 function openManualPriceEditor(index){
-  const line=invoiceLines[index]; if(!line||!line.item)return;
+  const line=invoiceLines[index];if(!line||!line.item)return;
   const current=getLinePriceVat(line,Number(line.quantity)||0);
   $("manualPriceLineLabel").textContent=`${line.item.sku} · ${line.item.name}`;
-  $("manualPriceInput").value=(line.manualPriceVatTotal??current).toFixed(2);
+  $("manualPriceInput").value=Number(line.manualPriceVatTotal??current).toFixed(2);
   $("manualPriceReason").value=line.manualPriceReason||"";
   $("manualPriceYes").disabled=true;
   $("manualPriceReason").oninput=()=>{$("manualPriceYes").disabled=!$("manualPriceReason").value.trim();};
-  $("manualPriceModal").dataset.index=String(index);
-  $("manualPriceModal").style.display="flex";
+  $("manualPriceModal").dataset.index=String(index);$("manualPriceModal").style.display="flex";
 }
 function closeManualPriceEditor(){$("manualPriceModal").style.display="none";}
 $("manualPriceNo").addEventListener("click",closeManualPriceEditor);
@@ -807,7 +923,7 @@ function renderInvoiceRows(){
             value="${item?escapeHtml(item.sku):escapeHtml(line.query||"")}" data-index="${index}">
         </div>
       </td>
-      <td class="data-cell item-name ${item?"":"empty-value"}">${item?`${escapeHtml(item.name)} ${getActiveOffer(line)?`<button type="button" class="offer-info-btn" data-offer-info="${index}" title="View active offer">🏷</button>`:""}`:"—"}</td>
+      <td class="data-cell item-name ${item?"":"empty-value"}">${item?`${escapeHtml(item.name)}${getActiveOffer(line)?` <button type="button" class="offer-info-btn" data-offer-info="${index}" title="View active offer">🏷</button>`:""}`:"—"}</td>
       <td class="unit-cell">${item?(()=>{
         const options=getLineUnitOptions(line);
         const selected=options.includes(line.unit||"Box")?(line.unit||"Box"):"Box";
@@ -817,6 +933,7 @@ function renderInvoiceRows(){
         value="${quantity}" ${item?"":"disabled"} style="width:80px;padding:9px;border:1px solid #cbd8d2;border-radius:8px"></td>
       <td class="data-cell">${item?money(item.retail):"—"}</td>
       <td class="data-cell">${item?money(item.vat)+"%":"—"}</td>
+      <td>${item?`<input type="number" class="discount-input" data-discount="${index}" min="0" max="100" step="0.01" value="${Number(line.discountPercent)||0}" aria-label="Discount percentage">`:"—"}</td>
       <td class="data-cell price-total-cell">${item?`${money(getLinePriceVat(line,quantity))} <button type="button" class="price-edit-btn" data-price-edit="${index}" title="Edit final VAT-inclusive price">✎</button>${line.manualPriceVatTotal!==null&&line.manualPriceVatTotal!==undefined?`<small class="price-override-tag">Custom</small>`:""}`:"—"}</td>
       <td><div class="row-button-group">
         ${index===invoiceLines.length-1&&item?`<button class="add-btn" type="button" title="Add the next item row" aria-label="Add next item row" data-add="${index}">+</button>`:""}
@@ -839,6 +956,13 @@ function renderInvoiceRows(){
   });
   tbody.querySelectorAll("[data-price-edit]").forEach(button=>button.addEventListener("click",()=>openManualPriceEditor(Number(button.dataset.priceEdit))));
   tbody.querySelectorAll("[data-offer-info]").forEach(button=>button.addEventListener("click",()=>showOfferInfo(Number(button.dataset.offerInfo))));
+  tbody.querySelectorAll("[data-discount]").forEach(input=>{
+    input.addEventListener("input",event=>{
+      const index=Number(event.currentTarget.dataset.discount),value=Number(event.currentTarget.value);
+      if(Number.isFinite(value)&&value>=0&&value<=100){invoiceLines[index].discountPercent=value;const row=event.currentTarget.closest("tr");row.cells[7].innerHTML=`${money(getLinePriceVat(invoiceLines[index],invoiceLines[index].quantity))} <button type="button" class="price-edit-btn" data-price-edit="${index}" title="Edit final VAT-inclusive price">✎</button>${invoiceLines[index].manualPriceVatTotal!==null&&invoiceLines[index].manualPriceVatTotal!==undefined?`<small class="price-override-tag">Custom</small>`:""}`;row.cells[7].querySelector("[data-price-edit]").addEventListener("click",()=>openManualPriceEditor(index));updateTotal();}
+    });
+    input.addEventListener("change",()=>renderInvoiceRows());
+  });
   tbody.querySelectorAll(".unit-select").forEach(select=>{
     select.addEventListener("change",event=>{
       setLineUnit(Number(event.currentTarget.dataset.unit),event.currentTarget.value);
@@ -856,8 +980,7 @@ function renderInvoiceRows(){
           // Retail is the item's unit retail price; only the VAT-inclusive total
           // changes with quantity (and remains zero when quantity is zero).
           row.cells[4].textContent=money(item.retail);
-          row.cells[6].innerHTML=`${money(getLinePriceVat(invoiceLines[index],value))} <button type="button" class="price-edit-btn" data-price-edit="${index}" title="Edit final VAT-inclusive price">✎</button>${invoiceLines[index].manualPriceVatTotal!==null&&invoiceLines[index].manualPriceVatTotal!==undefined?`<small class="price-override-tag">Custom</small>`:""}`;
-          row.cells[6].querySelector("[data-price-edit]")?.addEventListener("click",()=>openManualPriceEditor(index));
+          row.cells[7].textContent=money(getLinePriceVat(invoiceLines[index],value));
         }
         updateTotal();
       }
@@ -1052,12 +1175,7 @@ function validateCustomerDetails(){
   }
   return true;
 }
-function nextInvoiceNumber(){
-  let serial=Number(localStorage.getItem(SERIAL_KEY)||"1");
-  if(!Number.isFinite(serial)||serial<1)serial=1;
-  localStorage.setItem(SERIAL_KEY,String(serial+1));
-  return"INV-"+String(serial).padStart(5,"0");
-}
+
 function resetInvoiceForm(){
   editingInvoiceNumber=null;editingInvoiceOriginal=null;
   invoiceLines=[createBlankLine()];
@@ -1074,7 +1192,16 @@ function resetInvoiceForm(){
   renderInvoiceRows();
   document.querySelectorAll("#invoiceRows .search-input").forEach(input=>{input.value="";input.setAttribute("autocomplete","off");input.readOnly=true;});
 }
-function createInvoice(){
+let invoiceSaveInProgress=false;
+async function createInvoice(){
+  // Lock synchronously before any validation, modal handling, or async work.
+  // This prevents rapid double-clicks from starting a second invoice save.
+  if(invoiceSaveInProgress)return;
+  invoiceSaveInProgress=true;
+  const createButton=$("createInvoiceBtn");
+  const originalButtonText=editingInvoiceNumber?"Update Invoice":"Create Invoice";
+  createButton.disabled=true;
+  createButton.textContent="Saving...";
   try {
   const unconfirmed=invoiceLines.map((line,index)=>({line,index})).filter(({line})=>line.item&&!line.committed);
   if(unconfirmed.length){
@@ -1127,8 +1254,7 @@ function createInvoice(){
       sku:line.item.sku,name:line.item.name,retail:line.item.retail,
       vat:line.item.vat,priceVat:line.item.priceVat,quantity,
       unit:line.unit||"Box",unitCount:getLineDivisor(line),
-      manualPriceVatTotal:line.manualPriceVatTotal??null,manualPriceReason:line.manualPriceReason||"",
-      retailTotal:line.item.retail,priceVatTotal:getLinePriceVat(line,quantity)
+      retailTotal:line.item.retail,priceVatTotal:getLinePriceVat(line,quantity),discountPercent:Number(line.discountPercent)||0,manualPriceVatTotal:line.manualPriceVatTotal??null,manualPriceReason:line.manualPriceReason||""
     };
   });
   if(!lines.length){alert("Please add at least one item before saving the invoice.");return;}
@@ -1170,27 +1296,32 @@ function createInvoice(){
       }
     }
     invoices[index]=updated;
-    try{saveInvoices();}catch(error){invoices[index]=old;alert("Could not update invoice. Browser storage may be full or disabled: "+(error?.message||error));console.error(error);return;}
+    try{await saveInvoices();}catch(error){invoices[index]=old;console.error(error);return;}
     alert("Invoice "+editingInvoiceNumber+" updated successfully.");
   }else{
     const invoice={
-      number:nextInvoiceNumber(),createdAt:new Date().toISOString(),status:"pending",driverName:"",...customer,
+      number:await nextInvoiceNumber(),createdAt:new Date().toISOString(),status:"pending",driverName:"",...customer,
       lines,total:invoiceAmount,
       transactions:[{at:new Date().toISOString(),label:"Order Created"}]
     };
     invoices.unshift(invoice);
-    try{saveInvoices();}catch(error){invoices.shift();alert("Could not save invoice. Browser storage may be full or disabled.");console.error(error);return;}
+    try{await saveInvoices();}catch(error){invoices.shift();console.error(error);return;}
     alert("Invoice "+invoice.number+" created successfully. It is now in Pending.");
   }
   resetInvoiceForm();updateInvoiceCount();renderInvoiceList();showTab("invoices");
   } catch(error) { console.error("Invoice create/update failed:",error); alert("The invoice could not be saved: "+(error?.message||error)); }
+  finally {
+    invoiceSaveInProgress=false;
+    createButton.textContent=editingInvoiceNumber?"Update Invoice":"Create Invoice";
+    // Recalculate the normal enabled/disabled state from the current form.
+    updateTotal();
+  }
 }
-$("channelSource").addEventListener("input",updateChannelFields);
-$("channelSource").addEventListener("change",updateChannelFields);
+$("channelSource").addEventListener("input",()=>{updateChannelFields();if(invoiceLines.some(line=>line.item))renderInvoiceRows();});
+$("channelSource").addEventListener("change",()=>{updateChannelFields();if(invoiceLines.some(line=>line.item))renderInvoiceRows();});
 $("referralSource").addEventListener("change",selectReferralBranch);
 $("referralSource").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();selectReferralBranch();}});
 $("referralSourceOptions").innerHTML=REFERRAL_BRANCHES.map(([name])=>`<option value="${escapeHtml(name)}"></option>`).join("");
-$("channelSource").addEventListener("change",()=>{renderInvoiceRows();});
 $("createInvoiceBtn").addEventListener("click",createInvoice);
 $("cancelEditBtn").addEventListener("click",()=>{
   if(!confirm("Cancel editing this invoice? Your unsaved changes will be lost."))return;
@@ -1358,7 +1489,7 @@ function updateWorkflowCounts(){
   invoices.forEach(i=>{const s=i.status||"pending";if(counts[s]!==undefined)counts[s]++;});
   Object.entries(counts).forEach(([s,count])=>{const el=$(s+"Count");if(el)el.textContent=String(count);});
 }
-function saveAndRefresh(){saveInvoices();updateInvoiceCount();updateWorkflowCounts();renderInvoiceList();["pending","partial","ready","under","completed","cancelled"].forEach(renderStatusList);}
+async function saveAndRefresh(){await saveInvoices();renderAllInvoiceViews();}
 
 function editInvoice(number){
   const invoice=invoices.find(entry=>entry.number===number);
@@ -1389,8 +1520,7 @@ function editInvoice(number){
       vat:Number(line.vat)||0,priceVat:Number(line.priceVat)||0,barcode:"",barcode2:""
     },
     query:line.sku,quantity:Math.max(1,Number(line.quantity)||1),committed:true,
-    unit:line.unit||"Box",unitCount:Number(line.unitCount)||null,
-    manualPriceVatTotal:line.manualPriceVatTotal??null,manualPriceReason:line.manualPriceReason||""
+    unit:line.unit||"Box",unitCount:Number(line.unitCount)||null,discountPercent:Number(line.discountPercent)||0,manualPriceVatTotal:line.manualPriceVatTotal??null,manualPriceReason:line.manualPriceReason||""
   }));
   if(!invoiceLines.length)invoiceLines=[createBlankLine()];
   invoiceLines.push(createBlankLine());
@@ -1404,7 +1534,7 @@ function cancelInvoice(number){
   if(!confirm("Cancel order "+number+"? It will move to the Cancelled tab."))return;
   const old=invoice.status;invoice.status="cancelled";invoice.cancelledAt=new Date().toISOString();
   invoice.transactions=[...(invoice.transactions||[]),{at:invoice.cancelledAt,label:"Order Cancelled"}];
-  try{saveAndRefresh();}catch(error){invoice.status=old;alert("Could not update order status. Please check browser storage.");console.error(error);}
+  saveAndRefresh().catch(error=>{invoice.status=old;renderAllInvoiceViews();console.error(error);});
 }
 
 function buildOrderText(invoice){
@@ -1450,14 +1580,14 @@ $("copyOrderText").addEventListener("click",async()=>{
   }
   else $("copyOrderStatus").textContent="Text selected. Press Ctrl+C to copy, then enter driver name.";
 });
-$("dispatchOrderBtn").addEventListener("click",()=>{
+$("dispatchOrderBtn").addEventListener("click",async()=>{
   const name=$("dispatchDriver").value.trim();if(!orderTextCopied){alert("Please copy the order text first.");return;}
   if(!name){alert("Please enter the driver name.");$("dispatchDriver").focus();return;}
   const invoice=invoices.find(i=>i.number===orderTextInvoiceNumber);if(!invoice)return;
   invoice.driverName=name;invoice.status="under";invoice.dispatchedAt=new Date().toISOString();
   invoice.transactions=[...(invoice.transactions||[]),{at:invoice.dispatchedAt,label:"Order Dispatched"}];
-  try{saveAndRefresh();closeOrderTextModal();showTab("under");alert("Order "+invoice.number+" dispatched to "+name+".");}
-  catch(error){alert("Could not dispatch order. Please check browser storage.");console.error(error);}
+  try{await saveAndRefresh();closeOrderTextModal();showTab("under");alert("Order "+invoice.number+" dispatched to "+name+".");}
+  catch(error){console.error(error);}
 });
 
 // Preparation: scan/select each item, confirm with +, and validate SKU and exact quantities.
@@ -1518,7 +1648,7 @@ function renderPrepareSummary(invoice){
   $("prepareSummaryRows").querySelectorAll("[data-clear-prepared]").forEach(button=>button.addEventListener("click",()=>{
     const key=button.dataset.clearPrepared;
     invoice.preparedItems=(invoice.preparedItems||[]).filter(item=>String(item.sku).trim().toLowerCase()!==key);
-    try{saveInvoices();renderPrepareSummary(invoice);renderPrepareRows();}catch(error){alert("Could not update prepared items.");console.error(error);}
+    saveInvoices().then(()=>{renderPrepareSummary(invoice);renderPrepareRows();}).catch(error=>console.error(error));
   }));
 }
 function expectedQuantityMap(invoice){const map={};invoice.lines.forEach(line=>{const key=String(line.sku).trim().toLowerCase();map[key]=(map[key]||0)+Math.max(1,Number(line.quantity)||1);});return map;}
@@ -1542,13 +1672,13 @@ function updatePrepareCompletion(){
   $("finishPrepareBtn").disabled=!complete;
   if(complete)$("prepareStatus").textContent="All invoice items and quantities match. You can prepare this order.";
 }
-$("finishPrepareBtn").addEventListener("click",()=>{
+$("finishPrepareBtn").addEventListener("click",async()=>{
   const invoice=invoices.find(i=>i.number===preparingInvoiceNumber);if(!invoice||$("finishPrepareBtn").disabled)return;
   const merged=new Map((invoice.preparedItems||[]).map(item=>[String(item.sku).toLowerCase(),{...item}]));
   prepareRows.filter(r=>r.confirmed).forEach(r=>{const key=String(r.item.sku).toLowerCase(),existing=merged.get(key);merged.set(key,{sku:r.item.sku,name:r.item.name,quantity:(existing?.quantity||0)+r.quantity});});
   invoice.preparedItems=[...merged.values()];invoice.status="ready";invoice.preparedAt=new Date().toISOString();
   invoice.transactions=[...(invoice.transactions||[]),{at:invoice.preparedAt,label:"Order Prepared"}];
-  try{saveAndRefresh();showTab("ready");alert("All required items are prepared. Order "+invoice.number+" is Ready for Delivery.");}catch(error){alert("Could not update order status.");console.error(error);}
+  try{await saveAndRefresh();showTab("ready");alert("All required items are prepared. Order "+invoice.number+" is Ready for Delivery.");}catch(error){console.error(error);}
 });
 
 // Completion view: only payment method and driver name are editable.
@@ -1560,14 +1690,14 @@ function startComplete(number){
   $("completeRows").innerHTML=invoice.lines.map(line=>{const q=Math.max(1,Number(line.quantity)||1);return `<tr><td>${escapeHtml(line.sku)}</td><td class="item-name">${escapeHtml(line.name)}</td><td>${q}</td><td>${money(line.retailTotal??line.retail*q)}</td><td>${money(line.vat)}%</td><td>${money(line.priceVatTotal??line.priceVat*q)}</td></tr>`;}).join("");
   $("completeTotal").textContent=money(invoice.total)+" AED";showTab("complete");
 }
-$("completeOrderBtn").addEventListener("click",()=>{
+$("completeOrderBtn").addEventListener("click",async()=>{
   const invoice=invoices.find(i=>i.number===completingInvoiceNumber);if(!invoice)return;
   const driver=$("completeDriver").value.trim(),payment=$("completePayment").value;
   if(!driver){alert("Please enter the driver name.");$("completeDriver").focus();return;}
   if(!payment){alert("Please select the payment method.");$("completePayment").focus();return;}
   invoice.driverName=driver;invoice.paymentMethod=payment;invoice.status="completed";invoice.completedAt=new Date().toISOString();
   invoice.transactions=[...(invoice.transactions||[]),{at:invoice.completedAt,label:"Order Completed"}];
-  try{saveAndRefresh();showTab("completed");alert("Order "+invoice.number+" marked as Completed.");}catch(error){alert("Could not complete order.");console.error(error);}
+  try{await saveAndRefresh();showTab("completed");alert("Order "+invoice.number+" marked as Completed.");}catch(error){console.error(error);}
 });
 
 function printInvoice(number){
@@ -1767,6 +1897,20 @@ window.addEventListener("resize",()=>{
 
 invoiceLines=[createBlankLine()];
 installColumnFilters();
+
+async function loadMonthlyOffers(){
+  try{
+    if(typeof XLSX==="undefined")throw new Error("Excel reader library unavailable");
+    const response=await fetch(OFFERS_WORKBOOK_URL,{cache:"no-store"});
+    if(!response.ok)throw new Error("Offers workbook not uploaded yet");
+    const workbook=XLSX.read(await response.arrayBuffer(),{type:"array",cellDates:true});
+    const sheet=workbook.Sheets[workbook.SheetNames[0]],rows=XLSX.utils.sheet_to_json(sheet,{defval:""});
+    const pick=(row,names)=>{for(const name of names){const key=Object.keys(row).find(k=>k.toLowerCase().replace(/[^a-z0-9]/g,"")===name.toLowerCase().replace(/[^a-z0-9]/g,""));if(key!==undefined)return row[key];}return "";};
+    monthlyOffers=rows.map(row=>({sku:String(pick(row,["SKU","Item SKU","Proactive ID","Item Code"])).trim(),channelSource:String(pick(row,["Channel Source","Channel","Source"])).trim(),activeFrom:pick(row,["Active From","Start Date","From Date"]),activeTo:pick(row,["Active To","End Date","To Date"]),offerType:String(pick(row,["Offer Type","Offer","Type"])).trim(),offerName:String(pick(row,["Offer Name","Offer Title"])).trim(),description:String(pick(row,["Description","Offer Details","Details"])).trim(),buyQty:Number(pick(row,["Buy Qty","Buy Quantity","Buy X"]))||0,getQty:Number(pick(row,["Get Qty","Get Quantity","Get Y"]))||0,discountPercent:Number(pick(row,["Discount %","Discount Percent","Discount"]))||0})).filter(o=>o.sku);
+    offersLoadStatus="ready";if(invoiceLines.some(line=>line.item))renderInvoiceRows();console.info("Monthly offers loaded:",monthlyOffers.length);
+  }catch(error){offersLoadStatus="unavailable";monthlyOffers=[];console.info("Monthly offers inactive:",error.message);}
+}
+
 function clearRestoredColumnSearches(){document.querySelectorAll(".column-filter").forEach(input=>{input.value="";input.defaultValue="";input.removeAttribute("value");});}
 clearRestoredColumnSearches();
 window.addEventListener("pageshow",clearRestoredColumnSearches);
@@ -1776,34 +1920,9 @@ updateWorkflowCounts();
 renderInvoiceList();
 ["pending","partial","ready","under","completed","cancelled"].forEach(renderStatusList);
 loadDatabase();
-
-async function loadMonthlyOffers(){
-  try{
-    if(typeof XLSX==="undefined")throw new Error("Excel reader library unavailable");
-    const response=await fetch(OFFERS_WORKBOOK_URL,{cache:"no-store"});
-    if(!response.ok)throw new Error("Offers workbook not uploaded yet");
-    const workbook=XLSX.read(await response.arrayBuffer(),{type:"array",cellDates:true});
-    const sheet=workbook.Sheets[workbook.SheetNames[0]];
-    const rows=XLSX.utils.sheet_to_json(sheet,{defval:""});
-    const pick=(row,names)=>{for(const name of names){const key=Object.keys(row).find(k=>k.toLowerCase().replace(/[^a-z0-9]/g,"")===name.toLowerCase().replace(/[^a-z0-9]/g,""));if(key!==undefined)return row[key];}return "";};
-    monthlyOffers=rows.map(row=>({
-      sku:String(pick(row,["SKU","Item SKU","Proactive ID","Item Code"])).trim(),
-      itemName:String(pick(row,["Item Name","SKU Item Name","Product Name"])).trim(),
-      channelSource:String(pick(row,["Channel Source","Channel","Source"])).trim(),
-      activeFrom:pick(row,["Active From","Start Date","From Date"]),activeTo:pick(row,["Active To","End Date","To Date"]),
-      offerType:String(pick(row,["Offer Type","Offer","Type"])).trim(),
-      offerName:String(pick(row,["Offer Name","Offer Title"])).trim(),description:String(pick(row,["Description","Offer Details","Details"])).trim(),
-      buyQty:Number(pick(row,["Buy Qty","Buy Quantity","Buy X"]))||0,getQty:Number(pick(row,["Get Qty","Get Quantity","Get Y"]))||0,
-      discountPercent:Number(pick(row,["Discount %","Discount Percent","Discount"] ))||0
-    })).filter(o=>o.sku);
-    offersLoadStatus="ready";
-    if(invoiceLines.some(line=>line.item))renderInvoiceRows();
-    console.info(`Monthly offers loaded: ${monthlyOffers.length}`);
-  }catch(error){offersLoadStatus="unavailable";monthlyOffers=[];console.info("Monthly offers are currently inactive:",error.message);}
-}
-
-loadMonthlyOffers();
 loadUnitDatabase();
+loadMonthlyOffers();
+startCloudSync();
 </script>
 </body>
 </html>
