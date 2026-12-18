@@ -288,9 +288,9 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
     <label for="invoiceNotes">Notes <span id="invoiceNotesRequiredMark" style="color:#d94355;display:none">*</span></label>
     <textarea id="invoiceNotes" rows="3" placeholder="Enter any notes (optional)" style="width:100%;resize:vertical;padding:11px;border:1px solid #cbd8d2;border-radius:8px;font:14px Arial,Helvetica,sans-serif"></textarea>
   </div>
-  <div class="actions">
+  <div class="actions" style="display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap">
     <button id="cancelEditBtn" class="secondary-btn" style="display:none">Cancel Edit</button>
-    <button id="cancelCreateBtn" class="secondary-btn cancel-create-btn" type="button">Cancel</button>
+    <button id="cancelCreateBtn" class="secondary-btn cancel-create-btn" type="button" style="display:none">Cancel</button>
     <button id="createInvoiceBtn" class="primary-btn" disabled>Create Invoice</button>
   </div>
   <p class="notice">Search using SKU, item name, or barcode. A barcode scanner that types into the search field and sends Enter is supported. Invoices are shared live through Firebase Firestore across connected work PCs.</p>
@@ -692,7 +692,13 @@ function showTab(tabName){
 document.querySelectorAll(".tab").forEach(button=>button.addEventListener("click",()=>showTab(button.dataset.tab)));
 $("backToInvoices").addEventListener("click",()=>showTab("invoices"));
 $("newInvoiceBtn").addEventListener("click",()=>{
-  resetInvoiceForm();$("createInvoiceLanding").style.display="none";$("invoiceEditorCard").style.display="block";showTab("create");
+  resetInvoiceForm();
+  $("createInvoiceLanding").style.display="none";
+  $("invoiceEditorCard").style.display="block";
+  $("cancelCreateBtn").style.display="inline-flex";
+  $("cancelEditBtn").style.display="none";
+  showTab("create");
+  window.scrollTo({top:0,behavior:"smooth"});
 });
 
 function openResetInvoicesModal(){
