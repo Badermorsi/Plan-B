@@ -936,7 +936,7 @@ function renderInvoiceRows(){
       <td>${item?`<input type="number" class="discount-input" data-discount="${index}" min="0" max="100" step="0.01" value="${Number(line.discountPercent)||0}" aria-label="Discount percentage">`:"—"}</td>
       <td class="data-cell price-total-cell">${item?`${money(getLinePriceVat(line,quantity))} <button type="button" class="price-edit-btn" data-price-edit="${index}" title="Edit final VAT-inclusive price">✎</button>${line.manualPriceVatTotal!==null&&line.manualPriceVatTotal!==undefined?`<small class="price-override-tag">Custom</small>`:""}`:"—"}</td>
       <td><div class="row-button-group">
-        ${index===invoiceLines.length-1&&item?`<button class="add-btn" type="button" title="Add the next item row" aria-label="Add next item row" data-add="${index}">+</button>`:""}
+        ${item&&!line.committed?`<button class="add-btn" type="button" title="Confirm this item and scan the next item at the top" aria-label="Confirm item and add next item" data-add="${index}">+</button>`:""}
         <button class="remove-row-btn" type="button" title="Remove this item row" aria-label="Remove item row" data-remove="${index}">×</button>
       </div></td>`;
     tbody.appendChild(tr);
@@ -1007,21 +1007,21 @@ function addNextLine(index){
     if(quantityInput){quantityInput.focus();quantityInput.select();}
     return;
   }
-  // A pending selection is confirmed; an already invoiced row gets a new blank row.
-  if(line.item&&!line.committed)line.committed=true;
-  else if(!line.item&&!String(line.query||"").trim()){
-    invoiceLines.splice(index+1,0,createBlankLine());
-  }else if(!line.item){
+  // Confirm the scanned item, move it to the bottom of the list, and
+  // create the next scan/search row at the very top.
+  if(!line.item){
     const matches=searchItems(line.query||"");
     const exact=items.filter(item=>item.sku.toLowerCase()===String(line.query||"").trim().toLowerCase());
     const found=exact.length===1?exact[0]:(matches.length===1?matches[0]:null);
     if(!found){alert("Please select an item from the suggestions before adding it.");return;}
-    line.item=found;line.query="";line.committed=true;
+    line.item=found;line.query="";
   }
-  if(line.item&&line.committed&&!invoiceLines.some((entry,i)=>i>index&&!entry.item&&!String(entry.query||"").trim()))invoiceLines.push(createBlankLine());
+  line.committed=true;
+  invoiceLines.splice(index,1);
+  invoiceLines.push(line);
+  invoiceLines.unshift(createBlankLine());
   renderInvoiceRows();
-  const rows=[...$("invoiceRows").querySelectorAll(".search-input")];
-  const next=rows.find((input,i)=>i>index&&!invoiceLines[i]?.item&&!String(invoiceLines[i]?.query||"").trim());
+  const next=$("invoiceRows").querySelector(".search-input");
   if(next)next.focus();
 }
 function insertBlankLine(index){
@@ -1107,6 +1107,41 @@ function updateTotal(){
   // The Create/Update Invoice button is enabled only after at least one item
   // has been explicitly added using the + action (or is already saved on edit).
   $("createInvoiceBtn").disabled=!items.length||!hasCommitted;
+}
+
+function buildManualPriceTransactions(beforeLines,afterLines,at){
+  const queues=new Map();
+  (beforeLines||[]).forEach(line=>{
+    const key=String(line.sku||"").trim().toLowerCase();
+    if(!queues.has(key))queues.set(key,[]);
+    queues.get(key).push(line);
+  });
+  const events=[];
+  (afterLines||[]).forEach(after=>{
+    const key=String(after.sku||"").trim().toLowerCase();
+    const before=queues.get(key)?.shift()||null;
+    const oldOverride=before?.manualPriceVatTotal;
+    const newOverride=after.manualPriceVatTotal;
+    const oldValue=before?Number(before.priceVatTotal)||0:null;
+    const newValue=Number(after.priceVatTotal)||0;
+    const overrideChanged=(oldOverride===null||oldOverride===undefined)
+      ?(newOverride!==null&&newOverride!==undefined)
+      :(newOverride===null||newOverride===undefined||Math.abs(Number(oldOverride)-Number(newOverride))>0.0001);
+    const reasonChanged=String(before?.manualPriceReason||"")!==String(after.manualPriceReason||"");
+    if(!overrideChanged&&!reasonChanged)return;
+    let label;
+    if(newOverride===null||newOverride===undefined){
+      label=`Manual Price Override Removed — ${after.sku} — ${after.name} — AED ${money(oldValue)} → AED ${money(newValue)}`;
+    }else if(before){
+      label=`Manual Price Updated — ${after.sku} — ${after.name} — AED ${money(oldValue)} → AED ${money(newValue)}`;
+    }else{
+      label=`Manual Price Set — ${after.sku} — ${after.name} — AED ${money(newValue)}`;
+    }
+    const reason=String(after.manualPriceReason||"").trim();
+    if(reason)label+=` — Reason: ${reason}`;
+    events.push({at,label});
+  });
+  return events;
 }
 
 function getCustomerDetails(){
@@ -1269,7 +1304,11 @@ async function createInvoice(){
     const editTime=new Date().toISOString();
     const updated={...old,...customer,lines,total:invoiceAmount,updatedAt:editTime};
     if(old.status==="under")updated.driverName=$("editDriverName").value.trim()||old.driverName||"";
-    updated.transactions=[...(old.transactions||[]),{at:editTime,label:old.status==="under"&&updated.driverName!==old.driverName?"Order Edited — Driver Name Updated":"Order Edited"}];
+    updated.transactions=[
+      ...(old.transactions||[]),
+      {at:editTime,label:old.status==="under"&&updated.driverName!==old.driverName?"Order Edited — Driver Name Updated":"Order Edited"},
+      ...buildManualPriceTransactions(original.lines||[],lines,editTime)
+    ];
     if(original.status==="ready"){
       const oldLines=original.lines||[];
       const max=Math.max(oldLines.length,lines.length);
@@ -1302,7 +1341,10 @@ async function createInvoice(){
     const invoice={
       number:await nextInvoiceNumber(),createdAt:new Date().toISOString(),status:"pending",driverName:"",...customer,
       lines,total:invoiceAmount,
-      transactions:[{at:new Date().toISOString(),label:"Order Created"}]
+      transactions:[
+        {at:new Date().toISOString(),label:"Order Created"},
+        ...buildManualPriceTransactions([],lines,new Date().toISOString())
+      ]
     };
     invoices.unshift(invoice);
     try{await saveInvoices();}catch(error){invoices.shift();console.error(error);return;}
@@ -1514,7 +1556,7 @@ function editInvoice(number){
   editingInvoiceOriginal=JSON.parse(JSON.stringify(invoice));
   $("createInvoiceLanding").style.display="none";
   $("invoiceEditorCard").style.display="block";
-  invoiceLines=(invoice.lines||[]).map(line=>({
+  const savedInvoiceLines=(invoice.lines||[]).map(line=>({
     item:{
       sku:line.sku,name:line.name,retail:Number(line.retail)||0,
       vat:Number(line.vat)||0,priceVat:Number(line.priceVat)||0,barcode:"",barcode2:""
@@ -1522,8 +1564,8 @@ function editInvoice(number){
     query:line.sku,quantity:Math.max(1,Number(line.quantity)||1),committed:true,
     unit:line.unit||"Box",unitCount:Number(line.unitCount)||null,discountPercent:Number(line.discountPercent)||0,manualPriceVatTotal:line.manualPriceVatTotal??null,manualPriceReason:line.manualPriceReason||""
   }));
-  if(!invoiceLines.length)invoiceLines=[createBlankLine()];
-  invoiceLines.push(createBlankLine());
+  // Keep the next scan field at the top while existing invoice items flow below it.
+  invoiceLines=[createBlankLine(),...savedInvoiceLines];
   $("createHeading").textContent="Edit Invoice – "+number;
   $("createInvoiceBtn").textContent="Update Invoice";
   $("cancelEditBtn").style.display="inline-block";
