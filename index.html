@@ -1301,7 +1301,7 @@ async function createInvoice(){
       sku:line.item.sku,name:line.item.name,retail:line.item.retail,
       vat:line.item.vat,priceVat:line.item.priceVat,quantity,
       unit:line.unit||"Box",unitCount:getLineDivisor(line),
-      retailTotal:line.item.retail,priceVatTotal:getLinePriceVat(line,quantity),discountPercent:Number(line.discountPercent)||0,manualPriceVatTotal:line.manualPriceVatTotal??null,manualPriceReason:line.manualPriceReason||""
+      retailTotal:line.item.retail,priceVatTotal:getLinePriceVat(line,quantity),discountPercent:Number(line.discountPercent)||0,manualPriceVatTotal:line.manualPriceVatTotal??null,manualPriceOriginalVatTotal:line.manualPriceOriginalVatTotal??null,manualPriceReason:line.manualPriceReason||""
     };
   });
   if(!lines.length){alert("Please add at least one item before saving the invoice.");return;}
