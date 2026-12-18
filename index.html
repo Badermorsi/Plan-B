@@ -203,6 +203,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 .unit-label{display:inline-block;min-width:48px;padding:6px 8px;border-radius:7px;background:#f1f5f3;color:#52635d;font-size:12px;font-weight:700}
 #invoiceRows .quantity-input{text-align:center;font-weight:750;font-variant-numeric:tabular-nums}
 
+.cancel-create-btn{padding:9px 13px!important;min-height:36px!important;font-size:12px!important;border:1px solid #dce5ed!important;background:#f5f7fa!important;color:#526477!important;border-radius:9px!important}
 .price-edit-btn,.offer-info-btn{border:0;border-radius:7px;padding:4px 7px;margin-left:5px;cursor:pointer;font-size:12px;font-weight:800}
 .price-edit-btn{background:#eaf5f2;color:#087f70}.offer-info-btn{background:#fff5d9;color:#8a6200}
 .price-override-tag{display:inline-block;margin-left:5px;padding:2px 5px;border-radius:5px;background:#e8f4ff;color:#245f91;font-size:9px;font-weight:800}
@@ -289,6 +290,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
   </div>
   <div class="actions">
     <button id="cancelEditBtn" class="secondary-btn" style="display:none">Cancel Edit</button>
+    <button id="cancelCreateBtn" class="secondary-btn cancel-create-btn" type="button">Cancel</button>
     <button id="createInvoiceBtn" class="primary-btn" disabled>Create Invoice</button>
   </div>
   <p class="notice">Search using SKU, item name, or barcode. A barcode scanner that types into the search field and sends Enter is supported. Invoices are shared live through Firebase Firestore across connected work PCs.</p>
@@ -742,6 +744,7 @@ $("openCreateInvoiceBtn").addEventListener("click",()=>{
   resetInvoiceForm();
   $("createInvoiceLanding").style.display="none";
   $("invoiceEditorCard").style.display="block";
+  $("cancelCreateBtn").style.display="inline-block";
   const itemSearch=$("invoiceRows").querySelector(".search-input");
   if(itemSearch){itemSearch.value="";itemSearch.setAttribute("autocomplete","off");itemSearch.readOnly=true;}
 });
@@ -891,7 +894,13 @@ $("manualPriceYes").addEventListener("click",()=>{
   const index=Number($("manualPriceModal").dataset.index),line=invoiceLines[index];
   const value=Number($("manualPriceInput").value),reason=$("manualPriceReason").value.trim();
   if(!line||!line.item||!Number.isFinite(value)||value<0||!reason){alert("Enter a valid final price and reason.");return;}
-  if(!confirm(`Apply final VAT-inclusive price ${money(value)} AED to this invoice line?`))return;
+  const previousPrice=(line.manualPriceVatTotal!==undefined&&line.manualPriceVatTotal!==null)
+    ?Number(line.manualPriceVatTotal)
+    :getLinePriceVat(line,Number(line.quantity)||0);
+  if(!confirm(`Previous price: ${money(previousPrice)} AED\\nNew price: ${money(value)} AED\\n\\nApply this final VAT-inclusive price?`))return;
+  if(line.manualPriceOriginalVatTotal===undefined||line.manualPriceOriginalVatTotal===null){
+    line.manualPriceOriginalVatTotal=Number(previousPrice.toFixed(2));
+  }
   line.manualPriceVatTotal=Number(value.toFixed(2));line.manualPriceReason=reason;
   closeManualPriceEditor();renderInvoiceRows();
 });
@@ -1122,7 +1131,9 @@ function buildManualPriceTransactions(beforeLines,afterLines,at){
     const before=queues.get(key)?.shift()||null;
     const oldOverride=before?.manualPriceVatTotal;
     const newOverride=after.manualPriceVatTotal;
-    const oldValue=before?Number(before.priceVatTotal)||0:null;
+    const oldValue=before
+      ?Number(before.priceVatTotal)||0
+      :Number(after.manualPriceOriginalVatTotal??0)||0;
     const newValue=Number(after.priceVatTotal)||0;
     const overrideChanged=(oldOverride===null||oldOverride===undefined)
       ?(newOverride!==null&&newOverride!==undefined)
@@ -1135,7 +1146,7 @@ function buildManualPriceTransactions(beforeLines,afterLines,at){
     }else if(before){
       label=`Manual Price Updated — ${after.sku} — ${after.name} — AED ${money(oldValue)} → AED ${money(newValue)}`;
     }else{
-      label=`Manual Price Set — ${after.sku} — ${after.name} — AED ${money(newValue)}`;
+      label=`Manual Price Set — ${after.sku} — ${after.name} — AED ${money(oldValue)} → AED ${money(newValue)}`;
     }
     const reason=String(after.manualPriceReason||"").trim();
     if(reason)label+=` — Reason: ${reason}`;
@@ -1222,6 +1233,7 @@ function resetInvoiceForm(){
   if($("editDriverField"))$("editDriverField").style.display="none";
   if($("editDriverName"))$("editDriverName").value="";
   $("cancelEditBtn").style.display="none";
+  $("cancelCreateBtn").style.display="none";
   $("invoiceEditorCard").style.display="none";
   $("createInvoiceLanding").style.display="flex";
   renderInvoiceRows();
@@ -1365,6 +1377,11 @@ $("referralSource").addEventListener("change",selectReferralBranch);
 $("referralSource").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();selectReferralBranch();}});
 $("referralSourceOptions").innerHTML=REFERRAL_BRANCHES.map(([name])=>`<option value="${escapeHtml(name)}"></option>`).join("");
 $("createInvoiceBtn").addEventListener("click",createInvoice);
+$("cancelCreateBtn").addEventListener("click",()=>{
+  if(!confirm("Cancel creating this invoice? All unsaved changes will be lost."))return;
+  resetInvoiceForm();
+  showTab("invoices");
+});
 $("cancelEditBtn").addEventListener("click",()=>{
   if(!confirm("Cancel editing this invoice? Your unsaved changes will be lost."))return;
   resetInvoiceForm();
@@ -1569,6 +1586,7 @@ function editInvoice(number){
   $("createHeading").textContent="Edit Invoice – "+number;
   $("createInvoiceBtn").textContent="Update Invoice";
   $("cancelEditBtn").style.display="inline-block";
+  $("cancelCreateBtn").style.display="none";
   renderInvoiceRows();showTab("create");window.scrollTo({top:0,behavior:"smooth"});
 }
 function cancelInvoice(number){
