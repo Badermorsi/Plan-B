@@ -461,7 +461,8 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
     <div class="modal-heading"><h2 id="manualPriceTitle">Edit final price</h2><button id="manualPriceClose" class="modal-close" type="button">×</button></div>
     <p id="manualPriceLineLabel" class="modal-hint"></p>
     <div class="field"><label for="manualPriceInput">Final price including VAT (AED) *</label><input id="manualPriceInput" type="number" min="0" step="0.01"></div>
-    <div class="field" style="margin-top:12px"><label for="manualPriceReason">Reason (required) *</label><textarea id="manualPriceReason" rows="3" placeholder="Enter reason for price override"></textarea></div>
+    <div class="field" style="margin-top:12px"><label for="manualPriceReason">Reason *</label><textarea id="manualPriceReason" rows="3" placeholder="Enter reason for price override" required></textarea></div>
+    <div class="field" style="margin-top:12px"><label for="manualPriceSalesman">Salesman *</label><input id="manualPriceSalesman" type="text" placeholder="Enter salesman name" autocomplete="off" required></div>
     <p class="modal-hint">This is a direct final-line price override. Retail Price and Discount (%) remain unchanged.</p>
     <div class="modal-actions"><button id="manualPriceNo" class="secondary-btn" type="button">No</button><button id="manualPriceYes" class="primary-btn" type="button" disabled>Yes</button></div>
   </div>
@@ -759,7 +760,7 @@ $("openCreateInvoiceBtn").addEventListener("click",()=>{
   if(itemSearch){itemSearch.value="";itemSearch.setAttribute("autocomplete","off");itemSearch.readOnly=true;}
 });
 
-function createBlankLine(){return{item:null,query:"",quantity:0,committed:false};}
+function createBlankLine(){return{item:null,query:"",quantity:"",committed:false};}
 function isRxSupport(value){return String(value||"").trim().toLowerCase()==="rx support";}
 function isCashSupport(value){return String(value||"").trim().toLowerCase()==="cash support";}
 function isSupportChannel(value){return isRxSupport(value)||isCashSupport(value);}
@@ -786,7 +787,7 @@ function selectReferralBranch(){
   if(branchAutoLineSku){index=invoiceLines.findIndex(line=>line.item&&!line.committed&&line.item.sku===branchAutoLineSku);}
   if(index<0)index=invoiceLines.findIndex(line=>!line.item&&!String(line.query||"").trim());
   if(index<0){invoiceLines.push(createBlankLine());index=invoiceLines.length-1;}
-  invoiceLines[index]={item,query:"",quantity:0,committed:false,unit:"Box",unitCount:(getUnitRule(item)?.count||null)};
+  invoiceLines[index]={item,query:"",quantity:"",committed:false,unit:"Box",unitCount:(getUnitRule(item)?.count||null)};
   branchAutoLineSku=item.sku;
   renderInvoiceRows();
   const quantityInput=$("invoiceRows").querySelector(`[data-quantity="${index}"]`);
@@ -894,8 +895,12 @@ function openManualPriceEditor(index){
   $("manualPriceLineLabel").textContent=`${line.item.sku} · ${line.item.name}`;
   $("manualPriceInput").value=Number(line.manualPriceVatTotal??current).toFixed(2);
   $("manualPriceReason").value=line.manualPriceReason||"";
+  $("manualPriceSalesman").value=line.manualPriceSalesman||"";
   $("manualPriceYes").disabled=true;
-  $("manualPriceReason").oninput=()=>{$("manualPriceYes").disabled=!$("manualPriceReason").value.trim();};
+  const validateManualPriceForm=()=>{$("manualPriceYes").disabled=!$("manualPriceReason").value.trim()||!$("manualPriceSalesman").value.trim()||$("manualPriceInput").value.trim()==="";};
+  $("manualPriceReason").oninput=validateManualPriceForm;
+  $("manualPriceSalesman").oninput=validateManualPriceForm;
+  $("manualPriceInput").oninput=validateManualPriceForm;
   $("manualPriceModal").dataset.index=String(index);$("manualPriceModal").style.display="flex";
 }
 function closeManualPriceEditor(){$("manualPriceModal").style.display="none";}
@@ -903,8 +908,8 @@ $("manualPriceNo").addEventListener("click",closeManualPriceEditor);
 $("manualPriceClose").addEventListener("click",closeManualPriceEditor);
 $("manualPriceYes").addEventListener("click",()=>{
   const index=Number($("manualPriceModal").dataset.index),line=invoiceLines[index];
-  const value=Number($("manualPriceInput").value),reason=$("manualPriceReason").value.trim();
-  if(!line||!line.item||!Number.isFinite(value)||value<0||!reason){alert("Enter a valid final price and reason.");return;}
+  const value=Number($("manualPriceInput").value),reason=$("manualPriceReason").value.trim(),salesman=$("manualPriceSalesman").value.trim();
+  if(!line||!line.item||$("manualPriceInput").value.trim()===""||!Number.isFinite(value)||value<0||!reason||!salesman){alert("Enter a valid final price, reason, and salesman.");return;}
   const previousPrice=(line.manualPriceVatTotal!==undefined&&line.manualPriceVatTotal!==null)
     ?Number(line.manualPriceVatTotal)
     :getLinePriceVat(line,Number(line.quantity)||0);
@@ -912,7 +917,7 @@ $("manualPriceYes").addEventListener("click",()=>{
   if(line.manualPriceOriginalVatTotal===undefined||line.manualPriceOriginalVatTotal===null){
     line.manualPriceOriginalVatTotal=Number(previousPrice.toFixed(2));
   }
-  line.manualPriceVatTotal=Number(value.toFixed(2));line.manualPriceReason=reason;
+  line.manualPriceVatTotal=Number(value.toFixed(2));line.manualPriceReason=reason;line.manualPriceSalesman=salesman;
   closeManualPriceEditor();renderInvoiceRows();
 });
 function setLineUnit(index,value){
@@ -931,7 +936,7 @@ function renderInvoiceRows(){
   invoiceLines.forEach((line,index)=>{
     const tr=document.createElement("tr");
     const item=line.item;
-    const quantity=Math.max(0,Number(line.quantity)||0);
+    const quantity=line.quantity===""||line.quantity===null||line.quantity===undefined?"":Math.max(0,Number(line.quantity)||0);
     tr.innerHTML=`
       <td class="search-cell">
         <div class="search-wrap">
@@ -991,8 +996,9 @@ function renderInvoiceRows(){
   tbody.querySelectorAll(".quantity-input").forEach(input=>{
     input.addEventListener("input",event=>{
       const index=Number(event.currentTarget.dataset.quantity);
-      const value=Math.floor(Number(event.currentTarget.value));
-      if(value>=0){
+      const raw=event.currentTarget.value.trim();
+      const value=raw===""?"":Math.floor(Number(raw));
+      if(value===""||value>=0){
         invoiceLines[index].quantity=value;
         const row=event.currentTarget.closest("tr");
         const item=invoiceLines[index].item;
@@ -1007,8 +1013,9 @@ function renderInvoiceRows(){
     });
     input.addEventListener("change",event=>{
       const index=Number(event.currentTarget.dataset.quantity);
-      const value=Math.floor(Number(event.currentTarget.value));
-      invoiceLines[index].quantity=value>=0?value:0;
+      const raw=event.currentTarget.value.trim();
+      const value=raw===""?"":Math.floor(Number(raw));
+      invoiceLines[index].quantity=value===""?"":(value>=0?value:"");
       renderInvoiceRows();
     });
   });
@@ -1190,7 +1197,8 @@ function buildManualPriceTransactions(beforeLines,afterLines,at){
       ?(newOverride!==null&&newOverride!==undefined)
       :(newOverride===null||newOverride===undefined||Math.abs(Number(oldOverride)-Number(newOverride))>0.0001);
     const reasonChanged=String(before?.manualPriceReason||"")!==String(after.manualPriceReason||"");
-    if(!overrideChanged&&!reasonChanged)return;
+    const salesmanChanged=String(before?.manualPriceSalesman||"")!==String(after.manualPriceSalesman||"");
+    if(!overrideChanged&&!reasonChanged&&!salesmanChanged)return;
     let label;
     if(newOverride===null||newOverride===undefined){
       label=`Manual Price Override Removed — ${after.sku} — ${after.name} — AED ${money(oldValue)} → AED ${money(newValue)}`;
@@ -1201,6 +1209,8 @@ function buildManualPriceTransactions(beforeLines,afterLines,at){
     }
     const reason=String(after.manualPriceReason||"").trim();
     if(reason)label+=` — Reason: ${reason}`;
+    const salesman=String(after.manualPriceSalesman||"").trim();
+    if(salesman)label+=` — By: ${salesman}`;
     events.push({at,label});
   });
   return events;
@@ -1362,7 +1372,7 @@ async function createInvoice(){
       sku:line.item.sku,name:line.item.name,retail:line.item.retail,
       vat:line.item.vat,priceVat:line.item.priceVat,quantity,
       unit:line.unit||"Box",unitCount:getLineDivisor(line),
-      retailTotal:line.item.retail,priceVatTotal:getLinePriceVat(line,quantity),discountPercent:Number(line.discountPercent)||0,manualPriceVatTotal:line.manualPriceVatTotal??null,manualPriceOriginalVatTotal:line.manualPriceOriginalVatTotal??null,manualPriceReason:line.manualPriceReason||""
+      retailTotal:line.item.retail,priceVatTotal:getLinePriceVat(line,quantity),discountPercent:Number(line.discountPercent)||0,manualPriceVatTotal:line.manualPriceVatTotal??null,manualPriceOriginalVatTotal:line.manualPriceOriginalVatTotal??null,manualPriceReason:line.manualPriceReason||"",manualPriceSalesman:line.manualPriceSalesman||""
     };
   });
   if(!lines.length){alert("Please add at least one item before saving the invoice.");return;}
@@ -1456,7 +1466,7 @@ function statusClass(status){return "status-"+({pending:"pending",partial:"parti
 function actionButtons(invoice,stage){
   const n=escapeHtml(invoice.number);
   let buttons='';
-  if(invoice.status!=="completed"&&stage!=="under")buttons+=`<button class="icon-btn edit-btn" type="button" title="Edit" aria-label="Edit" data-edit="${n}">✎</button>`;
+  if(invoice.status!=="completed"&&invoice.status!=="cancelled"&&stage!=="under")buttons+=`<button class="icon-btn edit-btn" type="button" title="Edit" aria-label="Edit" data-edit="${n}">✎</button>`;
   if(stage==="pending"||stage==="partial")buttons+=`<button class="icon-btn" style="background:#eaf3f0;color:var(--primary);font-size:19px" type="button" title="Prepare items" aria-label="Prepare items" data-prepare="${n}">📦</button>`;
   if((stage==="ready"||stage==="under"||stage==="all")&&["ready","under"].includes(invoice.status))buttons+=`<button class="icon-btn order-text-btn" type="button" title="Order text" aria-label="Order text" data-order-text="${n}">📝</button>`;
   if(stage==="under")buttons+=`<button class="icon-btn" style="background:#e4f5eb;color:#17633c" type="button" title="Complete" aria-label="Complete" data-complete="${n}">✓</button>`;
@@ -1614,7 +1624,7 @@ async function saveAndRefresh(){await saveInvoices();renderAllInvoiceViews();}
 function editInvoice(number){
   const invoice=invoices.find(entry=>entry.number===number);
   if(!invoice)return;
-  if(invoice.status==="completed"){alert("Completed invoices cannot be edited.");return;}
+  if(invoice.status==="completed"||invoice.status==="cancelled"){alert("Completed or cancelled invoices cannot be edited.");return;}
   editingInvoiceNumber=number;
   branchAutoLineSku="";
   $("customerNumber").value=invoice.customerNumber||"";
@@ -1646,7 +1656,7 @@ function editInvoice(number){
       vat:Number(line.vat)||0,priceVat:Number(line.priceVat)||0,barcode:"",barcode2:""
     },
     query:line.sku,quantity:Math.max(1,Number(line.quantity)||1),committed:true,
-    unit:line.unit||"Box",unitCount:Number(line.unitCount)||null,discountPercent:Number(line.discountPercent)||0,manualPriceVatTotal:line.manualPriceVatTotal??null,manualPriceOriginalVatTotal:line.manualPriceOriginalVatTotal??null,manualPriceReason:line.manualPriceReason||""
+    unit:line.unit||"Box",unitCount:Number(line.unitCount)||null,discountPercent:Number(line.discountPercent)||0,manualPriceVatTotal:line.manualPriceVatTotal??null,manualPriceOriginalVatTotal:line.manualPriceOriginalVatTotal??null,manualPriceReason:line.manualPriceReason||"",manualPriceSalesman:line.manualPriceSalesman||""
   }));
   // Keep the next scan field at the top while existing invoice items flow below it.
   invoiceLines=[createBlankLine(),...savedInvoiceLines];
