@@ -595,16 +595,27 @@ async function startCloudSync(){
   }
 }
 const pendingCloudIds=new Set();
+function invoiceDataWithoutWorkflowLock(invoice){
+  const data=JSON.parse(JSON.stringify(invoice));
+  ["workflowLockOwner","workflowLockMode","workflowLockLabel","workflowLockUntil","workflowLockUpdatedAt"].forEach(key=>delete data[key]);
+  return data;
+}
 function saveInvoices(){
   if(!cloudReady)return Promise.reject(new Error("The shared database is not connected yet. Please wait for the Live sync connected message."));
-  const current=new Map(invoices.map(invoice=>[invoiceDocId(invoice),JSON.parse(JSON.stringify(invoice))]));
-  const changed=[];current.forEach((value,id)=>{if(JSON.stringify(value)!==JSON.stringify(lastCloudInvoices.get(id)))changed.push([id,value]);});
+  // Workflow locks are controlled only by the Firestore lock transaction. Normal invoice
+  // saves must never overwrite or remove a lock belonging to another device.
+  const current=new Map(invoices.map(invoice=>[invoiceDocId(invoice),invoiceDataWithoutWorkflowLock(invoice)]));
+  const changed=[];current.forEach((value,id)=>{
+    const remote=lastCloudInvoices.has(id)?invoiceDataWithoutWorkflowLock(lastCloudInvoices.get(id)):undefined;
+    if(JSON.stringify(value)!==JSON.stringify(remote))changed.push([id,value]);
+  });
   const removed=[...lastCloudInvoices.keys()].filter(id=>!current.has(id));
   if(!changed.length&&!removed.length)return Promise.resolve(true);
   changed.forEach(([id])=>pendingCloudIds.add(id));removed.forEach(id=>pendingCloudIds.add(id));
   cloudWriteQueue=cloudWriteQueue.catch(()=>{}).then(async()=>{
     const batch=cloudDb.batch();
-    changed.forEach(([id,value])=>batch.set(invoiceCollection.doc(id),value));
+    // merge:true preserves the live workflowLock* fields while updating invoice data.
+    changed.forEach(([id,value])=>batch.set(invoiceCollection.doc(id),value,{merge:true}));
     removed.forEach(id=>batch.delete(invoiceCollection.doc(id)));
     await batch.commit();
     lastCloudInvoices=current;
@@ -1509,11 +1520,18 @@ function statusLabel(status){
   return ({pending:"Pending",partial:"Partial Preparation",ready:"Ready for Delivery",under:"Under Delivery",completed:"Completed",cancelled:"Cancelled"})[status]||"Pending";
 }
 function statusClass(status){return "status-"+({pending:"pending",partial:"partial",ready:"ready",under:"under",completed:"completed",cancelled:"cancelled"}[status]||"pending");}
+function workflowLockForOtherDevice(invoice){
+  const until=Number(invoice.workflowLockUntil||0);
+  if(until<=Date.now()||!invoice.workflowLockOwner||invoice.workflowLockOwner===preparationSessionId)return null;
+  return {mode:invoice.workflowLockMode||"workflow",label:invoice.workflowLockLabel||"another device"};
+}
 function actionButtons(invoice,stage){
   const n=escapeHtml(invoice.number);
+  const lock=workflowLockForOtherDevice(invoice);
+  const lockedTitle=lock?(lock.mode==="edit"?"This invoice is being edited on another device":"This invoice is being prepared on another device"):"";
   let buttons='';
-  if(invoice.status!=="completed"&&invoice.status!=="cancelled"&&stage!=="under")buttons+=`<button class="icon-btn edit-btn" type="button" title="Edit" aria-label="Edit" data-edit="${n}">✎</button>`;
-  if(stage==="pending"||stage==="partial")buttons+=`<button class="icon-btn" style="background:#eaf3f0;color:var(--primary);font-size:19px" type="button" title="Prepare items" aria-label="Prepare items" data-prepare="${n}">📦</button>`;
+  if(invoice.status!=="completed"&&invoice.status!=="cancelled"&&stage!=="under")buttons+=`<button class="icon-btn edit-btn" type="button" title="${lock?lockedTitle:"Edit"}" aria-label="${lock?lockedTitle:"Edit"}" data-edit="${n}" ${lock?"disabled": ""}>✎</button>`;
+  if(stage==="pending"||stage==="partial")buttons+=`<button class="icon-btn" style="background:#eaf3f0;color:var(--primary);font-size:19px" type="button" title="${lock?lockedTitle:"Prepare items"}" aria-label="${lock?lockedTitle:"Prepare items"}" data-prepare="${n}" ${lock?"disabled": ""}>📦</button>`;
   if((stage==="ready"||stage==="under"||stage==="all")&&["ready","under"].includes(invoice.status))buttons+=`<button class="icon-btn order-text-btn" type="button" title="Order text" aria-label="Order text" data-order-text="${n}">📝</button>`;
   if(stage==="under")buttons+=`<button class="icon-btn" style="background:#e4f5eb;color:#17633c" type="button" title="Complete" aria-label="Complete" data-complete="${n}">✓</button>`;
   buttons+=`<button class="icon-btn print-btn" type="button" title="Print" aria-label="Print" data-print="${n}">⎙</button>`;
