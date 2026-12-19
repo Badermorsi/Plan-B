@@ -1864,8 +1864,20 @@ function printInvoice(number){
         <td class="amount">${money(total)}</td>
       </tr>`;
   }).join("");
-  const itemSubtotal=invoice.lines.reduce((sum,line)=>sum+(Number(line.retailTotal??(line.retail*(Number(line.quantity)||1)))||0),0);
-  const vatTotal=Number(invoice.total||0)-itemSubtotal;
+  // Calculate VAT from each line's actual VAT rate, not as the difference
+  // between the invoice total and the original retail price. This keeps any
+  // manual final-price override in the line total without incorrectly treating
+  // the override difference as VAT. A 0% VAT item contributes exactly AED 0 VAT.
+  const vatBreakdown=invoice.lines.reduce((totals,line)=>{
+    const lineTotal=Number(line.priceVatTotal??((Number(line.priceVat)||0)*(Number(line.quantity)||1)))||0;
+    const vatRate=Math.max(0,Number(line.vat)||0);
+    const lineVat=vatRate>0?lineTotal-(lineTotal/(1+vatRate/100)):0;
+    totals.vat+=lineVat;
+    totals.subtotal+=lineTotal-lineVat;
+    return totals;
+  },{subtotal:0,vat:0});
+  const itemSubtotal=vatBreakdown.subtotal;
+  const vatTotal=vatBreakdown.vat;
   const html=`
 <!DOCTYPE html>
 <html lang="en">
