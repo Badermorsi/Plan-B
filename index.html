@@ -956,7 +956,7 @@ function renderInvoiceRows(){
       <td>${item?`<input type="number" class="discount-input" data-discount="${index}" min="0" max="100" step="0.01" value="${Number(line.discountPercent)||0}" aria-label="Discount percentage">`:"—"}</td>
       <td class="data-cell price-total-cell">${item?`${money(getLinePriceVat(line,quantity))} <button type="button" class="price-edit-btn" data-price-edit="${index}" title="Edit final VAT-inclusive price">✎</button>${line.manualPriceVatTotal!==null&&line.manualPriceVatTotal!==undefined?`<small class="price-override-tag">Custom</small>`:""}`:"—"}</td>
       <td><div class="row-button-group">
-        ${editingInvoiceNumber?(index===invoiceLines.length-1?`<button class="add-btn" type="button" title="Add the scanned item and create a new scan row at the top" aria-label="Add new invoice row at top" data-edit-add>+</button>`:""):(item&&!line.committed?`<button class="add-btn" type="button" title="Confirm this item and scan the next item at the top" aria-label="Confirm item and add next item" data-add="${index}">+</button>`:"")}
+        ${editingInvoiceNumber?(index===0?`<button class="add-btn" type="button" title="Add this item and create a new row above" aria-label="Add new invoice row above" data-edit-add>+</button>`:""):(item&&!line.committed?`<button class="add-btn" type="button" title="Confirm this item and scan the next item at the top" aria-label="Confirm item and add next item" data-add="${index}">+</button>`:"")}
         <button class="remove-row-btn" type="button" title="Remove this item row" aria-label="Remove item row" data-remove="${index}">×</button>
       </div></td>`;
     tbody.appendChild(tr);
@@ -1051,7 +1051,7 @@ function addEditLineAtTop(){
   if(pendingIndex<0){
     if(invoiceLines.some(line=>!line.item&&!String(line.query||"").trim())){
       const first=$("invoiceRows").querySelector(".search-input");if(first)first.focus();
-      alert("Scan or select an item in the top row first. The + button at the bottom adds that item and opens a new row at the top.");
+      alert("Scan or select an item in the top row first, then click + on that top row to add it and create a new row above.");
       return;
     }
     invoiceLines.unshift(createBlankLine());renderInvoiceRows();return;
