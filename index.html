@@ -108,7 +108,7 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 .status-pending{background:#fff0ef;color:#a32620}.status-partial{background:#fff0d9;color:#925600}.status-ready{background:#fff5c9;color:#805500}.status-under{background:#f0eaff;color:#5a3a91}.status-completed{background:#e4f5eb;color:#17633c}.status-cancelled{background:#fff0ef;color:#a32620}
 .workflow-actions{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}.workflow-actions .icon-btn{flex:0 0 34px}
 .prepare-scan{width:100%;min-width:220px;padding:10px;border:1px solid #cbd8d2;border-radius:8px;font-size:14px}
-.prepared-row{background:#f0faf4}.prepared-check{color:#176b5b;font-weight:800}.prepare-summary{margin:12px 0 18px}.prepare-summary table{min-width:650px}.prepare-summary td,.prepare-summary th{padding:9px}.prepare-x{width:28px;height:28px;border:0;border-radius:7px;background:#fff0ef;color:#b42318;font-weight:900;cursor:pointer}.salesman-field{max-width:260px}
+.prepared-row{background:#f0faf4}.prepared-check{color:#176b5b;font-weight:800}.prepared-invoice-row{background:#f0faf4!important}.prepared-invoice-mark{display:inline-block;margin-left:7px;padding:2px 7px;border-radius:6px;background:#e0f3e8;color:#176b5b;font-size:10px;font-weight:800;vertical-align:middle}.prepare-summary{margin:12px 0 18px}.prepare-summary table{min-width:650px}.prepare-summary td,.prepare-summary th{padding:9px}.prepare-x{width:28px;height:28px;border:0;border-radius:7px;background:#fff0ef;color:#b42318;font-weight:900;cursor:pointer}.salesman-field{max-width:260px}
 .tabs{flex-wrap:wrap}
 
 .icon-btn:hover{filter:brightness(.95)}
@@ -526,6 +526,11 @@ firebase.initializeApp(firebaseConfig);
 const cloudAuth=firebase.auth();
 const cloudDb=firebase.firestore();
 const invoiceCollection=cloudDb.collection("invoices");
+const preparationLockCollection=cloudDb.collection("preparationLocks");
+const preparationSessionId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():("prep-"+Date.now()+"-"+Math.random().toString(36).slice(2));
+let preparationHeartbeat=null;
+let preparationReleasePromise=Promise.resolve();
+const PREPARATION_LOCK_TTL_MS=60000;
 const cloudMetaRef=cloudDb.collection("metadata").doc("system");
 let cloudReady=false;
 let lastCloudInvoices=new Map();
@@ -686,6 +691,11 @@ async function loadUnitDatabase(){
   }
 }
 function showTab(tabName){
+  if(preparingInvoiceNumber&&tabName!=="prepare"){
+    const releasingNumber=preparingInvoiceNumber;
+    preparingInvoiceNumber=null;prepareRows=[];
+    preparationReleasePromise=releasePreparationLock(releasingNumber);
+  }
   closeAllSuggestions();
   document.querySelectorAll(".tab").forEach(button=>button.classList.toggle("active",button.dataset.tab===tabName));
   ["create","invoices","pending","partial","ready","under","completed","cancelled","prepare","complete","detail"].forEach(name=>{
@@ -936,6 +946,8 @@ function renderInvoiceRows(){
   invoiceLines.forEach((line,index)=>{
     const tr=document.createElement("tr");
     const item=line.item;
+    const preparedRecord=editingInvoiceOriginal&&item?(editingInvoiceOriginal.preparedItems||[]).find(entry=>normalizeItemIdentity(entry.sku)===normalizeItemIdentity(item.sku)||normalizeItemIdentity(entry.name)===normalizeItemIdentity(item.name)):null;
+    if(preparedRecord&&Number(preparedRecord.quantity)>0)tr.classList.add("prepared-invoice-row");
     const quantity=line.quantity===""||line.quantity===null||line.quantity===undefined?"":Math.max(0,Number(line.quantity)||0);
     tr.innerHTML=`
       <td class="search-cell">
@@ -948,7 +960,7 @@ function renderInvoiceRows(){
             value="${item?escapeHtml(item.sku):escapeHtml(line.query||"")}" data-index="${index}">
         </div>
       </td>
-      <td class="data-cell item-name ${item?"":"empty-value"}">${item?`${escapeHtml(item.name)}${getActiveOffer(line)?` <button type="button" class="offer-info-btn" data-offer-info="${index}" title="View active offer">🏷</button>`:""}`:"—"}</td>
+      <td class="data-cell item-name ${item?"":"empty-value"}">${item?`${escapeHtml(item.name)}${preparedRecord&&Number(preparedRecord.quantity)>0?` <span class="prepared-invoice-mark" title="${escapeHtml(preparedRecord.quantity)} already prepared">✓ Prepared: ${escapeHtml(preparedRecord.quantity)}</span>`:""}${getActiveOffer(line)?` <button type="button" class="offer-info-btn" data-offer-info="${index}" title="View active offer">🏷</button>`:""}`:"—"}</td>
       <td class="unit-cell">${item?(()=>{
         const options=getLineUnitOptions(line);
         const selected=options.includes(line.unit||"Box")?(line.unit||"Box"):"Box";
@@ -1066,7 +1078,7 @@ function addEditLineAtTop(){
   const line=invoiceLines[pendingIndex];
   if(rejectDuplicateInvoiceItem(line.item,pendingIndex))return;
   if(!(Number(line.quantity)>0)){alert("Please enter quantity before adding this item.");const q=$("invoiceRows").querySelector(`[data-quantity="${pendingIndex}"]`);if(q){q.focus();q.select();}return;}
-  line.committed=true;invoiceLines.splice(pendingIndex,1);invoiceLines.push(line);invoiceLines.unshift(createBlankLine());renderInvoiceRows();
+  line.committed=true;invoiceLines.splice(pendingIndex,1);invoiceLines.splice(1,0,line);invoiceLines.unshift(createBlankLine());renderInvoiceRows();
   const next=$("invoiceRows").querySelector(".search-input");if(next)next.focus();
 }
 function insertBlankLine(index){
@@ -1077,6 +1089,14 @@ function insertBlankLine(index){
 }
 function removeLine(index){
   if(index<0||index>=invoiceLines.length)return;
+  const line=invoiceLines[index];
+  if(editingInvoiceNumber&&line?.item){
+    const prepared=(editingInvoiceOriginal?.preparedItems||[]).find(entry=>normalizeItemIdentity(entry.sku)===normalizeItemIdentity(line.item.sku)||normalizeItemIdentity(entry.name)===normalizeItemIdentity(line.item.name));
+    if(prepared&&Number(prepared.quantity)>0){
+      const remove=confirm(`This item has already been prepared (${prepared.quantity}).\n\nAre you sure you want to remove this prepared item from the invoice?\n\nYes = remove it.\nNo = keep it.`);
+      if(!remove){renderInvoiceRows();return;}
+    }
+  }
   invoiceLines.splice(index,1);
   if(!invoiceLines.length)invoiceLines=[createBlankLine()];
   renderInvoiceRows();
@@ -1392,30 +1412,23 @@ async function createInvoice(){
       {at:editTime,label:old.status==="under"&&updated.driverName!==old.driverName?"Order Edited — Driver Name Updated":"Order Edited"},
       ...buildManualPriceTransactions(original.lines||[],lines,editTime)
     ];
-    if(original.status==="ready"){
-      const oldLines=original.lines||[];
-      const max=Math.max(oldLines.length,lines.length);
-      let changedSkuRows=0,quantityChanged=false;
-      for(let i=0;i<max;i++){
-        const before=oldLines[i],after=lines[i];
-        if(!before||!after){if(!before&&after){}else if(before&&!after)quantityChanged=true;continue;}
-        if(String(before.sku).trim().toLowerCase()!==String(after.sku).trim().toLowerCase())changedSkuRows++;
-        else if(Number(before.quantity)!==Number(after.quantity))quantityChanged=true;
-      }
-      if(changedSkuRows===0&&!quantityChanged&&oldLines.length===lines.length){
-        updated.status="ready";
-        updated.preparedItems=original.preparedItems||[];
-      }else if(changedSkuRows===1&&!quantityChanged&&oldLines.length===lines.length){
-        updated.status="pending";
-        const changedSku=new Set();
-        for(let i=0;i<max;i++)if(oldLines[i]&&lines[i]&&String(oldLines[i].sku).toLowerCase()!==String(lines[i].sku).toLowerCase()){changedSku.add(String(oldLines[i].sku).toLowerCase());changedSku.add(String(lines[i].sku).toLowerCase());}
-        updated.preparedItems=(original.preparedItems||[]).filter(item=>!changedSku.has(String(item.sku).toLowerCase()));
-      }else{
-        updated.status="partial";
-        const oldPrepared=original.preparedItems||[];
-        const newQty={};lines.forEach(line=>newQty[String(line.sku).toLowerCase()]=(newQty[String(line.sku).toLowerCase()]||0)+Number(line.quantity));
-        updated.preparedItems=oldPrepared.filter(item=>newQty[String(item.sku).toLowerCase()]!==undefined).map(item=>({...item,quantity:Math.min(Number(item.quantity)||0,newQty[String(item.sku).toLowerCase()])})).filter(item=>item.quantity>0);
-      }
+    // Reconcile prepared quantities against the edited invoice for every workflow stage.
+    // Removed items lose their prepared record; reduced quantities are capped to the new ordered quantity.
+    const oldPrepared=original.preparedItems||[];
+    const newQty={};
+    lines.forEach(line=>{const key=normalizeItemIdentity(line.sku);newQty[key]=(newQty[key]||0)+Math.max(0,Number(line.quantity)||0);});
+    updated.preparedItems=oldPrepared.map(item=>{
+      const key=normalizeItemIdentity(item.sku),allowed=newQty[key];
+      if(allowed===undefined)return null;
+      return {...item,quantity:Math.min(Number(item.quantity)||0,allowed)};
+    }).filter(item=>item&&item.quantity>0);
+    const preparedQty={};updated.preparedItems.forEach(item=>{const key=normalizeItemIdentity(item.sku);preparedQty[key]=(preparedQty[key]||0)+(Number(item.quantity)||0);});
+    const hasPrepared=Object.values(preparedQty).some(quantity=>quantity>0);
+    const fullyPrepared=lines.length>0&&lines.every(line=>(preparedQty[normalizeItemIdentity(line.sku)]||0)>=Math.max(0,Number(line.quantity)||0));
+    if(original.status!=="under"){
+      if(fullyPrepared)updated.status="ready";
+      else if(hasPrepared)updated.status="partial";
+      else updated.status="pending";
     }
     invoices[index]=updated;
     try{await saveInvoices();}catch(error){invoices[index]=old;console.error(error);return;}
@@ -1620,11 +1633,46 @@ function updateWorkflowCounts(){
   Object.entries(counts).forEach(([s,count])=>{const el=$(s+"Count");if(el)el.textContent=String(count);});
 }
 async function saveAndRefresh(){await saveInvoices();renderAllInvoiceViews();}
+function preparationLockRef(number){return preparationLockCollection.doc(invoiceDocId({number}));}
+async function getActivePreparationLock(number){
+  if(!cloudReady)throw new Error("The shared database is not connected yet.");
+  const snap=await preparationLockRef(number).get();
+  if(!snap.exists)return null;
+  const data=snap.data()||{};
+  return Number(data.leaseUntil||0)>Date.now()?data:null;
+}
+async function acquirePreparationLock(number){
+  if(!cloudReady)throw new Error("The shared database is not connected yet.");
+  const ref=preparationLockRef(number),now=Date.now();
+  let acquired=false,holder="";
+  await cloudDb.runTransaction(async transaction=>{
+    const snap=await transaction.get(ref),data=snap.exists?(snap.data()||{}):{};
+    if(snap.exists&&Number(data.leaseUntil||0)>now&&data.owner!==preparationSessionId){holder=data.ownerLabel||"another PC";return;}
+    transaction.set(ref,{owner:preparationSessionId,ownerLabel:"This preparation session",leaseUntil:now+PREPARATION_LOCK_TTL_MS,updatedAt:now,invoiceNumber:number});
+    acquired=true;
+  });
+  if(!acquired)return {ok:false,holder};
+  clearInterval(preparationHeartbeat);
+  preparationHeartbeat=setInterval(async()=>{
+    try{await cloudDb.runTransaction(async transaction=>{const snap=await transaction.get(ref);if(!snap.exists||snap.data().owner!==preparationSessionId)return;transaction.update(ref,{leaseUntil:Date.now()+PREPARATION_LOCK_TTL_MS,updatedAt:Date.now()});});}catch(error){console.error("Preparation lock heartbeat failed:",error);}
+  },20000);
+  return {ok:true};
+}
+async function releasePreparationLock(number=preparingInvoiceNumber){
+  clearInterval(preparationHeartbeat);preparationHeartbeat=null;
+  if(!number||!cloudReady)return;
+  try{const ref=preparationLockRef(number);await cloudDb.runTransaction(async transaction=>{const snap=await transaction.get(ref);if(snap.exists&&snap.data().owner===preparationSessionId)transaction.delete(ref);});}catch(error){console.warn("Could not release preparation lock; it will expire automatically.",error);}
+}
 
-function editInvoice(number){
+async function editInvoice(number){
   const invoice=invoices.find(entry=>entry.number===number);
   if(!invoice)return;
   if(invoice.status==="completed"||invoice.status==="cancelled"){alert("Completed or cancelled invoices cannot be edited.");return;}
+  try{
+    await preparationReleasePromise;
+    const activeLock=await getActivePreparationLock(number);
+    if(activeLock){alert("This order is being prepared on another PC. Editing is locked until the preparation page is closed.");return;}
+  }catch(error){alert("Could not verify whether this order is being prepared. Please check the live database connection and try again.");console.error(error);return;}
   editingInvoiceNumber=number;
   branchAutoLineSku="";
   $("customerNumber").value=invoice.customerNumber||"";
@@ -1728,8 +1776,12 @@ $("dispatchOrderBtn").addEventListener("click",async()=>{
 });
 
 // Preparation: scan/select each item, confirm with +, and validate SKU and exact quantities.
-function startPrepare(number){
+async function startPrepare(number){
   const invoice=invoices.find(i=>i.number===number);if(!invoice)return;
+  try{
+    const lock=await acquirePreparationLock(number);
+    if(!lock.ok){alert("This order is already being prepared on another PC. Close that preparation page before opening it here.");return;}
+  }catch(error){alert("Could not lock this order for preparation. Please check the live database connection and try again.");console.error(error);return;}
   preparingInvoiceNumber=number;prepareRows=[{item:null,query:"",quantity:"",confirmed:false}];
   $("prepareTitle").textContent="Prepare Order – "+number;
   $("prepareMeta").innerHTML="Customer: "+escapeHtml(invoice.customerName||"—")+" · Invoice items: "+invoice.lines.length+" · Total: "+money(invoice.total)+" AED";
@@ -1832,6 +1884,14 @@ $("finishPrepareBtn").addEventListener("click",async()=>{
   invoice.preparedItems=[...merged.values()];invoice.status="ready";invoice.preparedAt=new Date().toISOString();invoice.preparedBy=preparer;
   invoice.transactions=[...(invoice.transactions||[]),{at:invoice.preparedAt,label:"Order Prepared - by "+preparer}];
   try{await saveAndRefresh();showTab("ready");alert("All required items are prepared. Order "+invoice.number+" is Ready for Delivery.");}catch(error){console.error(error);}
+});
+
+window.addEventListener("beforeunload",()=>{
+  if(preparingInvoiceNumber){
+    const ref=preparationLockRef(preparingInvoiceNumber);
+    ref.get().then(snap=>{if(snap.exists&&snap.data().owner===preparationSessionId)return ref.delete();}).catch(()=>{});
+  }
+  clearInterval(preparationHeartbeat);
 });
 
 // Completion view: only payment method and driver name are editable.
