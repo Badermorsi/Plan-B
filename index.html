@@ -375,6 +375,10 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 <div id="cancelledEmpty" class="empty-state">No orders in this stage.</div>
 </div></section><section id="preparePanel" class="panel"><div class="card">
   <div class="detail-head"><div><h2 id="prepareTitle">Prepare Order</h2><div id="prepareMeta" class="detail-meta"></div></div><button id="backFromPrepare" class="secondary-btn" type="button">← Back to Pending</button></div>
+  <div class="field salesman-field" style="margin:14px 0 16px;max-width:360px">
+    <label for="preparedBy">Prepared By (Name or ID) *</label>
+    <input id="preparedBy" type="text" placeholder="Enter preparer's name or ID" autocomplete="off" required>
+  </div>
   <h3 style="margin:0 0 8px">Items in this invoice</h3>
   <div class="table-wrap prepare-summary"><table><thead><tr><th>SKU</th><th>Item Name</th><th>Invoice Qty</th><th>Prepared Qty</th><th>Remaining Qty</th><th>Action</th></tr></thead><tbody id="prepareSummaryRows"></tbody></table></div>
   <div class="notice" style="margin:0 0 14px">Scan each required item once per preparation attempt. Enter exactly the remaining quantity shown above, then press +. Incorrect items or quantities will not be accepted.</div>
@@ -1406,7 +1410,7 @@ function actionButtons(invoice,stage){
   if((stage==="ready"||stage==="under"||stage==="all")&&["ready","under"].includes(invoice.status))buttons+=`<button class="icon-btn order-text-btn" type="button" title="Order text" aria-label="Order text" data-order-text="${n}">📝</button>`;
   if(stage==="under")buttons+=`<button class="icon-btn" style="background:#e4f5eb;color:#17633c" type="button" title="Complete" aria-label="Complete" data-complete="${n}">✓</button>`;
   buttons+=`<button class="icon-btn print-btn" type="button" title="Print" aria-label="Print" data-print="${n}">⎙</button>`;
-  if(stage!=="completed"&&stage!=="cancelled")buttons+=`<button class="icon-btn delete-btn" type="button" title="Cancel" aria-label="Cancel" data-cancel="${n}">✕</button>`;
+  if(invoice.status!=="completed"&&invoice.status!=="cancelled"&&stage!=="completed"&&stage!=="cancelled")buttons+=`<button class="icon-btn delete-btn" type="button" title="Cancel" aria-label="Cancel" data-cancel="${n}">✕</button>`;
   return `<div class="workflow-actions">${buttons}</div>`;
 }
 function bindWorkflowActions(tbody){
@@ -1662,6 +1666,7 @@ function startPrepare(number){
   preparingInvoiceNumber=number;prepareRows=[{item:null,query:"",quantity:1,confirmed:false}];
   $("prepareTitle").textContent="Prepare Order – "+number;
   $("prepareMeta").innerHTML="Customer: "+escapeHtml(invoice.customerName||"—")+" · Invoice items: "+invoice.lines.length+" · Total: "+money(invoice.total)+" AED";
+  $("preparedBy").value=invoice.preparedBy||"";
   $("prepareStatus").textContent="Scan or search only items with a remaining quantity. Enter the exact remaining quantity.";
   renderPrepareSummary(invoice);renderPrepareRows();showTab("prepare");
 }
@@ -1740,10 +1745,12 @@ function updatePrepareCompletion(){
 }
 $("finishPrepareBtn").addEventListener("click",async()=>{
   const invoice=invoices.find(i=>i.number===preparingInvoiceNumber);if(!invoice||$("finishPrepareBtn").disabled)return;
+  const preparer=$("preparedBy").value.trim();
+  if(!preparer){alert("Please enter the name or ID of the person who prepared this order.");$("preparedBy").focus();return;}
   const merged=new Map((invoice.preparedItems||[]).map(item=>[String(item.sku).toLowerCase(),{...item}]));
   prepareRows.filter(r=>r.confirmed).forEach(r=>{const key=String(r.item.sku).toLowerCase(),existing=merged.get(key);merged.set(key,{sku:r.item.sku,name:r.item.name,quantity:(existing?.quantity||0)+r.quantity});});
-  invoice.preparedItems=[...merged.values()];invoice.status="ready";invoice.preparedAt=new Date().toISOString();
-  invoice.transactions=[...(invoice.transactions||[]),{at:invoice.preparedAt,label:"Order Prepared"}];
+  invoice.preparedItems=[...merged.values()];invoice.status="ready";invoice.preparedAt=new Date().toISOString();invoice.preparedBy=preparer;
+  invoice.transactions=[...(invoice.transactions||[]),{at:invoice.preparedAt,label:"Order Prepared - by "+preparer}];
   try{await saveAndRefresh();showTab("ready");alert("All required items are prepared. Order "+invoice.number+" is Ready for Delivery.");}catch(error){console.error(error);}
 });
 
@@ -1930,7 +1937,7 @@ function openInvoice(number){
   const tx=[...(invoice.transactions||[])];
   // Include historical milestones for invoices created before transaction logging was introduced.
   const milestones=[
-    [invoice.createdAt,"Order Created"],[invoice.preparedAt,"Order Prepared"],
+    [invoice.createdAt,"Order Created"],[invoice.preparedAt,"Order Prepared"+(invoice.preparedBy?" - by "+invoice.preparedBy:"")],
     [invoice.dispatchedAt,"Order Dispatched"],[invoice.completedAt,"Order Completed"],
     [invoice.updatedAt,"Order Edited"]
   ];
