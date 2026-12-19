@@ -781,6 +781,7 @@ function selectReferralBranch(){
   if(!entry){alert("Please choose a Referral Source from the available branch list.");$("referralSource").focus();return;}
   const item=items.find(candidate=>candidate.sku.toLowerCase()===entry[1].toLowerCase());
   if(!item){alert("The i support item with SKU "+entry[1]+" was not found in APG Master.json. Please add this item to the database and reload the page.");return;}
+  if(rejectDuplicateInvoiceItem(item)){return;}
   let index=-1;
   if(branchAutoLineSku){index=invoiceLines.findIndex(line=>line.item&&!line.committed&&line.item.sku===branchAutoLineSku);}
   if(index<0)index=invoiceLines.findIndex(line=>!line.item&&!String(line.query||"").trim());
@@ -955,7 +956,7 @@ function renderInvoiceRows(){
       <td>${item?`<input type="number" class="discount-input" data-discount="${index}" min="0" max="100" step="0.01" value="${Number(line.discountPercent)||0}" aria-label="Discount percentage">`:"—"}</td>
       <td class="data-cell price-total-cell">${item?`${money(getLinePriceVat(line,quantity))} <button type="button" class="price-edit-btn" data-price-edit="${index}" title="Edit final VAT-inclusive price">✎</button>${line.manualPriceVatTotal!==null&&line.manualPriceVatTotal!==undefined?`<small class="price-override-tag">Custom</small>`:""}`:"—"}</td>
       <td><div class="row-button-group">
-        ${item&&!line.committed?`<button class="add-btn" type="button" title="Confirm this item and scan the next item at the top" aria-label="Confirm item and add next item" data-add="${index}">+</button>`:""}
+        ${editingInvoiceNumber?(index===invoiceLines.length-1?`<button class="add-btn" type="button" title="Add the scanned item and create a new scan row at the top" aria-label="Add new invoice row at top" data-edit-add>+</button>`:""):(item&&!line.committed?`<button class="add-btn" type="button" title="Confirm this item and scan the next item at the top" aria-label="Confirm item and add next item" data-add="${index}">+</button>`:"")}
         <button class="remove-row-btn" type="button" title="Remove this item row" aria-label="Remove item row" data-remove="${index}">×</button>
       </div></td>`;
     tbody.appendChild(tr);
@@ -1012,6 +1013,7 @@ function renderInvoiceRows(){
     });
   });
   tbody.querySelectorAll("[data-add]").forEach(button=>button.addEventListener("click",()=>addNextLine(Number(button.dataset.add))));
+  tbody.querySelectorAll("[data-edit-add]").forEach(button=>button.addEventListener("click",addEditLineAtTop));
   tbody.querySelectorAll("[data-remove]").forEach(button=>button.addEventListener("click",()=>removeLine(Number(button.dataset.remove))));
   updateTotal();
 }
@@ -1035,6 +1037,7 @@ function addNextLine(index){
     if(!found){alert("Please select an item from the suggestions before adding it.");return;}
     line.item=found;line.query="";
   }
+  if(rejectDuplicateInvoiceItem(line.item,index))return;
   line.committed=true;
   invoiceLines.splice(index,1);
   invoiceLines.push(line);
@@ -1042,6 +1045,22 @@ function addNextLine(index){
   renderInvoiceRows();
   const next=$("invoiceRows").querySelector(".search-input");
   if(next)next.focus();
+}
+function addEditLineAtTop(){
+  const pendingIndex=invoiceLines.findIndex(line=>line.item&&!line.committed);
+  if(pendingIndex<0){
+    if(invoiceLines.some(line=>!line.item&&!String(line.query||"").trim())){
+      const first=$("invoiceRows").querySelector(".search-input");if(first)first.focus();
+      alert("Scan or select an item in the top row first. The + button at the bottom adds that item and opens a new row at the top.");
+      return;
+    }
+    invoiceLines.unshift(createBlankLine());renderInvoiceRows();return;
+  }
+  const line=invoiceLines[pendingIndex];
+  if(rejectDuplicateInvoiceItem(line.item,pendingIndex))return;
+  if(!(Number(line.quantity)>0)){alert("Please enter quantity before adding this item.");const q=$("invoiceRows").querySelector(`[data-quantity="${pendingIndex}"]`);if(q){q.focus();q.select();}return;}
+  line.committed=true;invoiceLines.splice(pendingIndex,1);invoiceLines.push(line);invoiceLines.unshift(createBlankLine());renderInvoiceRows();
+  const next=$("invoiceRows").querySelector(".search-input");if(next)next.focus();
 }
 function insertBlankLine(index){
   invoiceLines.splice(index+1,0,createBlankLine());
@@ -1114,7 +1133,29 @@ function onSearchKeydown(event){
     if(matches.length===1)selectItem(index,matches[0]);
   }else if(event.key==="Escape")closeAllSuggestions();
 }
+function normalizeItemIdentity(value){return String(value||"").trim().toLowerCase().replace(/\s+/g," ");}
+function sameInvoiceItem(a,b){
+  if(!a||!b)return false;
+  const aSku=normalizeItemIdentity(a.sku||a.item?.sku),bSku=normalizeItemIdentity(b.sku||b.item?.sku);
+  const aName=normalizeItemIdentity(a.name||a.item?.name),bName=normalizeItemIdentity(b.name||b.item?.name);
+  return (!!aSku&&aSku===bSku)||(!!aName&&aName===bName);
+}
+function findDuplicateInvoiceLine(item,excludeIndex=-1){
+  return invoiceLines.findIndex((line,index)=>index!==excludeIndex&&line.item&&sameInvoiceItem(line.item,item));
+}
+function rejectDuplicateInvoiceItem(item,excludeIndex=-1){
+  const duplicateIndex=findDuplicateInvoiceLine(item,excludeIndex);
+  if(duplicateIndex<0)return false;
+  const existing=invoiceLines[duplicateIndex].item;
+  alert(`Duplicate item blocked. This invoice already contains \"${existing.name}\" (SKU: ${existing.sku}). The same item name or SKU cannot be entered twice.`);
+  return true;
+}
 function selectItem(index,item){
+  if(rejectDuplicateInvoiceItem(item,index)){
+    const input=$("invoiceRows").querySelector(`[data-index="${index}"]`);
+    if(input){input.value="";invoiceLines[index].query="";input.focus();}
+    return;
+  }
   const quantity=Number.isFinite(Number(invoiceLines[index]?.quantity))?Math.max(0,Number(invoiceLines[index].quantity)):0;
   invoiceLines[index]={item,query:"",quantity,committed:false,unit:"Box",unitCount:(getUnitRule(item)?.count||null)};
   renderInvoiceRows();
@@ -1305,7 +1346,17 @@ async function createInvoice(){
     return;
   }
   if(!validateCustomerDetails())return;
-  const lines=invoiceLines.filter(line=>line.item&&line.committed).map(line=>{
+  const selectedLines=invoiceLines.filter(line=>line.item&&line.committed);
+  const seenSkus=new Set(),seenNames=new Set();
+  for(const line of selectedLines){
+    const sku=normalizeItemIdentity(line.item.sku),name=normalizeItemIdentity(line.item.name);
+    if((sku&&seenSkus.has(sku))||(name&&seenNames.has(name))){
+      alert(`Duplicate item blocked. \"${line.item.name}\" (SKU: ${line.item.sku}) is already included in this invoice. Each item name and SKU can appear only once.`);
+      return;
+    }
+    if(sku)seenSkus.add(sku);if(name)seenNames.add(name);
+  }
+  const lines=selectedLines.map(line=>{
     const quantity=Number(line.quantity)||0;
     return{
       sku:line.item.sku,name:line.item.name,retail:line.item.retail,
@@ -1583,13 +1634,19 @@ function editInvoice(number){
   editingInvoiceOriginal=JSON.parse(JSON.stringify(invoice));
   $("createInvoiceLanding").style.display="none";
   $("invoiceEditorCard").style.display="block";
+  const existingKeys=new Set(),existingNames=new Set();
+  for(const line of (invoice.lines||[])){
+    const sku=normalizeItemIdentity(line.sku),name=normalizeItemIdentity(line.name);
+    if((sku&&existingKeys.has(sku))||(name&&existingNames.has(name))){alert("This invoice already contains a duplicate item name or SKU. Please remove the duplicate row before saving changes.");}
+    if(sku)existingKeys.add(sku);if(name)existingNames.add(name);
+  }
   const savedInvoiceLines=(invoice.lines||[]).map(line=>({
     item:{
       sku:line.sku,name:line.name,retail:Number(line.retail)||0,
       vat:Number(line.vat)||0,priceVat:Number(line.priceVat)||0,barcode:"",barcode2:""
     },
     query:line.sku,quantity:Math.max(1,Number(line.quantity)||1),committed:true,
-    unit:line.unit||"Box",unitCount:Number(line.unitCount)||null,discountPercent:Number(line.discountPercent)||0,manualPriceVatTotal:line.manualPriceVatTotal??null,manualPriceReason:line.manualPriceReason||""
+    unit:line.unit||"Box",unitCount:Number(line.unitCount)||null,discountPercent:Number(line.discountPercent)||0,manualPriceVatTotal:line.manualPriceVatTotal??null,manualPriceOriginalVatTotal:line.manualPriceOriginalVatTotal??null,manualPriceReason:line.manualPriceReason||""
   }));
   // Keep the next scan field at the top while existing invoice items flow below it.
   invoiceLines=[createBlankLine(),...savedInvoiceLines];
@@ -1663,7 +1720,7 @@ $("dispatchOrderBtn").addEventListener("click",async()=>{
 // Preparation: scan/select each item, confirm with +, and validate SKU and exact quantities.
 function startPrepare(number){
   const invoice=invoices.find(i=>i.number===number);if(!invoice)return;
-  preparingInvoiceNumber=number;prepareRows=[{item:null,query:"",quantity:1,confirmed:false}];
+  preparingInvoiceNumber=number;prepareRows=[{item:null,query:"",quantity:"",confirmed:false}];
   $("prepareTitle").textContent="Prepare Order – "+number;
   $("prepareMeta").innerHTML="Customer: "+escapeHtml(invoice.customerName||"—")+" · Invoice items: "+invoice.lines.length+" · Total: "+money(invoice.total)+" AED";
   $("preparedBy").value=invoice.preparedBy||"";
@@ -1676,7 +1733,7 @@ function renderPrepareRows(){
     const tr=document.createElement("tr");if(row.confirmed)tr.className="prepared-row";
     tr.innerHTML=`<td><input class="prepare-scan" data-prepare-search="${index}" value="${escapeHtml(row.item?row.item.sku:row.query)}" placeholder="Scan barcode or enter SKU / item name" ${row.confirmed?"disabled":""}></td>
       <td class="item-name">${row.item?escapeHtml(row.item.name):"—"}</td>
-      <td><input type="number" min="1" step="1" value="${Math.max(1,Number(row.quantity)||1)}" data-prepare-qty="${index}" ${!row.item||row.confirmed?"disabled":""} style="width:85px;padding:9px;border:1px solid #cbd8d2;border-radius:8px"></td>
+      <td><input type="number" min="1" step="1" value="${row.quantity===null||row.quantity===undefined?"":escapeHtml(row.quantity)}" data-prepare-qty="${index}" ${!row.item||row.confirmed?"disabled":""} style="width:85px;padding:9px;border:1px solid #cbd8d2;border-radius:8px"></td>
       <td>${row.confirmed?`<span class="prepared-check">✓ Prepared</span> <button class="prepare-x" type="button" title="Undo prepared scan" data-undo-prepare="${index}">×</button>`:`<button class="add-btn" type="button" data-confirm-prepare="${index}" ${row.item?"":"disabled"}>+</button>`}</td>`;
     tbody.appendChild(tr);
   });
@@ -1685,10 +1742,10 @@ function renderPrepareRows(){
     input.addEventListener("keydown",onPrepareSearchKeydown);
   });
   tbody.querySelectorAll("[data-prepare-qty]").forEach(input=>input.addEventListener("change",e=>{
-    const i=Number(e.currentTarget.dataset.prepareQty);prepareRows[i].quantity=Math.max(1,Math.floor(Number(e.currentTarget.value)||1));
+    const i=Number(e.currentTarget.dataset.prepareQty);prepareRows[i].quantity=e.currentTarget.value.trim()===""?"":Math.max(0,Math.floor(Number(e.currentTarget.value)||0));
   }));
   tbody.querySelectorAll("[data-confirm-prepare]").forEach(button=>button.addEventListener("click",()=>confirmPreparedItem(Number(button.dataset.confirmPrepare))));
-  tbody.querySelectorAll("[data-undo-prepare]").forEach(button=>button.addEventListener("click",()=>{const i=Number(button.dataset.undoPrepare);prepareRows.splice(i,1);if(!prepareRows.some(r=>!r.confirmed))prepareRows.push({item:null,query:"",quantity:1,confirmed:false});const inv=invoices.find(x=>x.number===preparingInvoiceNumber);if(inv)renderPrepareSummary(inv);renderPrepareRows();}));
+  tbody.querySelectorAll("[data-undo-prepare]").forEach(button=>button.addEventListener("click",()=>{const i=Number(button.dataset.undoPrepare);prepareRows.splice(i,1);if(!prepareRows.some(r=>!r.confirmed))prepareRows.push({item:null,query:"",quantity:"",confirmed:false});const inv=invoices.find(x=>x.number===preparingInvoiceNumber);if(inv)renderPrepareSummary(inv);renderPrepareRows();}));
   updatePrepareCompletion();
 }
 function onPrepareSearchInput(event){
@@ -1698,14 +1755,26 @@ function onPrepareSearchInput(event){
   const dropdown=document.createElement("div");dropdown.className="suggestions";dropdown.id="suggestions-prepare-"+index;
   dropdown.innerHTML=matches.map((item,i)=>`<button type="button" class="suggestion" data-prepare-match="${i}"><strong>${escapeHtml(item.sku)} · ${escapeHtml(item.name)}</strong><small>Barcode / SKU match</small></button>`).join("");
   document.body.appendChild(dropdown);const rect=input.getBoundingClientRect();dropdown.style.display="block";dropdown.style.left=rect.left+"px";dropdown.style.top=(rect.bottom+4)+"px";dropdown.style.width=rect.width+"px";dropdown.style.maxHeight="260px";dropdown.style.overflowY="auto";
-  dropdown.querySelectorAll("[data-prepare-match]").forEach((b,i)=>b.addEventListener("click",()=>{prepareRows[index].item=matches[i];prepareRows[index].query=matches[i].sku;closeAllSuggestions();renderPrepareRows();const q=$("prepareRows").querySelector(`[data-prepare-qty="${index}"]`);if(q)q.focus();}));
+  dropdown.querySelectorAll("[data-prepare-match]").forEach((b,i)=>b.addEventListener("click",()=>{
+    const item=matches[i],key=normalizeItemIdentity(item.sku),name=normalizeItemIdentity(item.name),invoice=invoices.find(x=>x.number===preparingInvoiceNumber);
+    const duplicateSession=prepareRows.some((r,j)=>j!==index&&r.item&&(normalizeItemIdentity(r.item.sku)===key||normalizeItemIdentity(r.item.name)===name));
+    const duplicatePersisted=(invoice?.preparedItems||[]).some(r=>normalizeItemIdentity(r.sku)===key||normalizeItemIdentity(r.name)===name);
+    if(duplicateSession||duplicatePersisted){alert("Duplicate scan blocked. This item name or SKU has already been entered for this invoice. Use the undo/clear action if you need to correct it.");return;}
+    prepareRows[index].item=item;prepareRows[index].query=item.sku;closeAllSuggestions();renderPrepareRows();const q=$("prepareRows").querySelector(`[data-prepare-qty="${index}"]`);if(q)q.focus();
+  }));
 }
 function renderPrepareRowsKeepFocus(index,query){renderPrepareRows();const input=$("prepareRows").querySelector(`[data-prepare-search="${index}"]`);if(input){input.value=query;input.focus();input.setSelectionRange(query.length,query.length);}}
 function onPrepareSearchKeydown(event){
   if(event.key!=="Enter")return;event.preventDefault();const index=Number(event.currentTarget.dataset.prepareSearch),query=event.currentTarget.value.trim();
   const barcodes=findExactBarcode(query);let match=barcodes.length===1?barcodes[0]:items.find(i=>i.sku.toLowerCase()===query.toLowerCase());
   if(!match){const results=searchItems(query);if(results.length===1)match=results[0];}
-  if(match){prepareRows[index].item=match;prepareRows[index].query=match.sku;closeAllSuggestions();renderPrepareRows();const q=$("prepareRows").querySelector(`[data-prepare-qty="${index}"]`);if(q)q.focus();}
+  if(match){
+    const key=normalizeItemIdentity(match.sku),name=normalizeItemIdentity(match.name);
+    const duplicateSession=prepareRows.some((r,i)=>i!==index&&r.item&&(normalizeItemIdentity(r.item.sku)===key||normalizeItemIdentity(r.item.name)===name));
+    const duplicatePersisted=(invoices.find(i=>i.number===preparingInvoiceNumber)?.preparedItems||[]).some(r=>normalizeItemIdentity(r.sku)===key||normalizeItemIdentity(r.name)===name);
+    if(duplicateSession||duplicatePersisted){alert("Duplicate scan blocked. This item name or SKU has already been entered for this invoice. Use the undo/clear action if you need to correct it.");prepareRows[index].item=null;prepareRows[index].query="";renderPrepareRows();return;}
+    prepareRows[index].item=match;prepareRows[index].query=match.sku;closeAllSuggestions();renderPrepareRows();const q=$("prepareRows").querySelector(`[data-prepare-qty="${index}"]`);if(q)q.focus();
+  }
 }
 function preparedQuantityMap(invoice){
   const map={};(invoice.preparedItems||[]).forEach(item=>{const key=String(item.sku).trim().toLowerCase();map[key]=(map[key]||0)+(Number(item.quantity)||0);});return map;
@@ -1729,11 +1798,12 @@ function confirmPreparedItem(index){
   if(!row.item){alert("Item does not match the invoice. The scanned code or search did not match an item in the order.");return;}
   const expected=expectedQuantityMap(invoice),key=String(row.item.sku).trim().toLowerCase();
   if(!Object.prototype.hasOwnProperty.call(expected,key)){alert("Item does not match the invoice. This item is not in the order.");return;}
-  const confirmed=confirmedQuantityMap(),persisted=preparedQuantityMap(invoice),already=(confirmed[key]||0)+(persisted[key]||0),remaining=expected[key]-already,qty=Math.max(1,Math.floor(Number(row.quantity)||1));
-  if(prepareRows.some((r,i)=>i!==index&&r.item&&String(r.item.sku).trim().toLowerCase()===key)){alert("This item has already been scanned in this preparation session. Use × to undo it before scanning again.");return;}
+  const confirmed=confirmedQuantityMap(),persisted=preparedQuantityMap(invoice),already=(confirmed[key]||0)+(persisted[key]||0),remaining=expected[key]-already,qty=Math.floor(Number(row.quantity)||0);
+  if(!String(row.quantity??"").trim()||qty<1){alert("Please enter the prepared quantity manually. No quantity is pre-filled.");const input=$("prepareRows").querySelector(`[data-prepare-qty="${index}"]`);if(input)input.focus();return;}
+  if(prepareRows.some((r,i)=>i!==index&&r.item&&(normalizeItemIdentity(r.item.sku)===key||normalizeItemIdentity(r.item.name)===normalizeItemIdentity(row.item.name)))){alert("Duplicate scan blocked. This item name or SKU has already been entered in this preparation session. Use × to undo it before scanning again.");return;}
   if(qty!==remaining){alert("Enter exactly the remaining quantity for this item. Ordered: "+expected[key]+", already prepared: "+already+", remaining: "+remaining+".");return;}
   row.quantity=qty;row.confirmed=true;
-  if(prepareRows.every(r=>r.confirmed))prepareRows.push({item:null,query:"",quantity:1,confirmed:false});
+  if(prepareRows.every(r=>r.confirmed))prepareRows.push({item:null,query:"",quantity:"",confirmed:false});
   $("prepareStatus").textContent="Item confirmed. Continue scanning the next item.";renderPrepareSummary(invoice);renderPrepareRows();
 }
 function updatePrepareCompletion(){
