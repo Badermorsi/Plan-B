@@ -1633,35 +1633,39 @@ function updateWorkflowCounts(){
   Object.entries(counts).forEach(([s,count])=>{const el=$(s+"Count");if(el)el.textContent=String(count);});
 }
 async function saveAndRefresh(){await saveInvoices();renderAllInvoiceViews();}
-function preparationLockRef(number){return preparationLockCollection.doc(invoiceDocId({number}));}
+// Store the preparation lease on the existing invoice document. This uses the
+// already-authorized invoices collection and does not require a new Firestore rule.
+function preparationLockRef(number){return invoiceCollection.doc(invoiceDocId({number}));}
 async function getActivePreparationLock(number){
   if(!cloudReady)throw new Error("The shared database is not connected yet.");
   const snap=await preparationLockRef(number).get();
-  if(!snap.exists)return null;
+  if(!snap.exists)throw new Error("Invoice document was not found in the shared database.");
   const data=snap.data()||{};
-  return Number(data.leaseUntil||0)>Date.now()?data:null;
+  return Number(data.preparationLockUntil||0)>Date.now()?{owner:data.preparationLockOwner,ownerLabel:data.preparationLockLabel,leaseUntil:data.preparationLockUntil}:null;
 }
 async function acquirePreparationLock(number){
   if(!cloudReady)throw new Error("The shared database is not connected yet.");
   const ref=preparationLockRef(number),now=Date.now();
   let acquired=false,holder="";
   await cloudDb.runTransaction(async transaction=>{
-    const snap=await transaction.get(ref),data=snap.exists?(snap.data()||{}):{};
-    if(snap.exists&&Number(data.leaseUntil||0)>now&&data.owner!==preparationSessionId){holder=data.ownerLabel||"another PC";return;}
-    transaction.set(ref,{owner:preparationSessionId,ownerLabel:"This preparation session",leaseUntil:now+PREPARATION_LOCK_TTL_MS,updatedAt:now,invoiceNumber:number});
+    const snap=await transaction.get(ref);
+    if(!snap.exists)throw new Error("Invoice document was not found in the shared database.");
+    const data=snap.data()||{};
+    if(Number(data.preparationLockUntil||0)>now&&data.preparationLockOwner!==preparationSessionId){holder=data.preparationLockLabel||"another PC";return;}
+    transaction.update(ref,{preparationLockOwner:preparationSessionId,preparationLockLabel:"Another preparation session",preparationLockUntil:now+PREPARATION_LOCK_TTL_MS,preparationLockUpdatedAt:now});
     acquired=true;
   });
   if(!acquired)return {ok:false,holder};
   clearInterval(preparationHeartbeat);
   preparationHeartbeat=setInterval(async()=>{
-    try{await cloudDb.runTransaction(async transaction=>{const snap=await transaction.get(ref);if(!snap.exists||snap.data().owner!==preparationSessionId)return;transaction.update(ref,{leaseUntil:Date.now()+PREPARATION_LOCK_TTL_MS,updatedAt:Date.now()});});}catch(error){console.error("Preparation lock heartbeat failed:",error);}
+    try{await cloudDb.runTransaction(async transaction=>{const snap=await transaction.get(ref);if(!snap.exists||snap.data().preparationLockOwner!==preparationSessionId)return;transaction.update(ref,{preparationLockUntil:Date.now()+PREPARATION_LOCK_TTL_MS,preparationLockUpdatedAt:Date.now()});});}catch(error){console.error("Preparation lock heartbeat failed:",error);}
   },20000);
   return {ok:true};
 }
 async function releasePreparationLock(number=preparingInvoiceNumber){
   clearInterval(preparationHeartbeat);preparationHeartbeat=null;
   if(!number||!cloudReady)return;
-  try{const ref=preparationLockRef(number);await cloudDb.runTransaction(async transaction=>{const snap=await transaction.get(ref);if(snap.exists&&snap.data().owner===preparationSessionId)transaction.delete(ref);});}catch(error){console.warn("Could not release preparation lock; it will expire automatically.",error);}
+  try{const ref=preparationLockRef(number);await cloudDb.runTransaction(async transaction=>{const snap=await transaction.get(ref);if(snap.exists&&snap.data().preparationLockOwner===preparationSessionId)transaction.update(ref,{preparationLockOwner:firebase.firestore.FieldValue.delete(),preparationLockLabel:firebase.firestore.FieldValue.delete(),preparationLockUntil:firebase.firestore.FieldValue.delete(),preparationLockUpdatedAt:firebase.firestore.FieldValue.delete()});});}catch(error){console.warn("Could not release preparation lock; it will expire automatically.",error);}
 }
 
 async function editInvoice(number){
