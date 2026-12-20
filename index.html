@@ -1336,12 +1336,49 @@ function openOfferItems(index){
 function closeOfferItems(){$("offerItemsModal").style.display="none";}
 $("offerItemsClose").addEventListener("click",closeOfferItems);$("offerItemsCloseTop").addEventListener("click",closeOfferItems);
 $("offerItemsModal").addEventListener("click",e=>{if(e.target===$("offerItemsModal"))closeOfferItems();});
-function getOfferAdjustedQuantity(line,quantity){
-  const q=Math.max(0,Number(quantity)||0),o=getActiveOffer(line);if(!o||q<=0)return q;
-  const raw=String(offerValueForChannel(o,$("channelSource")?.value||"")).trim();
+function offerRuleForLine(line){
+  const offer=getActiveOffer(line);
+  if(!offer)return null;
+  const raw=String(offerValueForChannel(offer,$("channelSource")?.value||"")).trim();
   const match=raw.match(/(\d+)\s*\+\s*(\d+)/);
-  if(match){const buy=Number(match[1]),get=Number(match[2]);if(buy>0&&get>0){const bundles=Math.floor(q/(buy+get));return q-bundles*get;}}
-  return q;
+  if(!match)return null;
+  const buy=Number(match[1]),free=Number(match[2]);
+  if(!(buy>0&&free>0))return null;
+  const dateKey=value=>{const d=parseOfferDate(value);return d?`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`:"";};
+  const grouped=getOfferRemarkMode(offer)==="group";
+  const offerKey=`${match[1]}+${match[2]}|${dateKey(offer.activeFrom)}|${dateKey(offer.activeTo)}`;
+  const family=getOfferFamilyKey(line.item.name);
+  return {offer,buy,free,grouped,key:grouped?`group|${family}|${offerKey}`:`single|${String(line.item.sku).trim().toLowerCase()}|${offerKey}`};
+}
+function getOfferFreeQuantityForLine(line){
+  if(!line||!line.item)return 0;
+  const rule=offerRuleForLine(line);if(!rule)return 0;
+  const source=Array.isArray(invoiceLines)?invoiceLines:[];
+  const eligible=source.map((candidate,index)=>({candidate,index,rule:offerRuleForLine(candidate)}))
+    .filter(entry=>entry.candidate?.item&&entry.rule&&entry.rule.key===rule.key);
+  if(!eligible.some(entry=>entry.candidate===line))eligible.push({candidate:line,index:-1,rule});
+  const totalQty=eligible.reduce((sum,entry)=>sum+Math.max(0,Number(entry.candidate.quantity)||0),0);
+  let freeRemaining=Math.floor(totalQty/(rule.buy+rule.free))*rule.free;
+  if(freeRemaining<=0)return 0;
+  // Free units are allocated to the lowest-priced eligible items first,
+  // which also makes a 1 + 1 + 1 selection correctly receive one free item.
+  eligible.sort((a,b)=>{
+    const aUnit=(Number(a.candidate.item.priceVat)||0)/Math.max(1,getLineDivisor(a.candidate));
+    const bUnit=(Number(b.candidate.item.priceVat)||0)/Math.max(1,getLineDivisor(b.candidate));
+    return aUnit-bUnit||a.index-b.index;
+  });
+  for(const entry of eligible){
+    const qty=Math.max(0,Number(entry.candidate.quantity)||0);
+    const allocated=Math.min(qty,freeRemaining);
+    if(entry.candidate===line)return allocated;
+    freeRemaining-=allocated;
+    if(freeRemaining<=0)return 0;
+  }
+  return 0;
+}
+function getOfferAdjustedQuantity(line,quantity){
+  const q=Math.max(0,Number(quantity)||0);
+  return Math.max(0,q-getOfferFreeQuantityForLine(line));
 }
 function getLinePriceVat(line,quantity){
   if(!line||!line.item)return 0;
@@ -1354,28 +1391,29 @@ function getLinePriceVat(line,quantity){
 }
 function getLinePriceBreakdown(line,quantity){
   if(!line||!line.item)return {retail:0,vat:0,discount:0,total:0,discountPercent:0};
-  const adjusted=getOfferAdjustedQuantity(line,quantity);
-  const factor=adjusted/Math.max(1,getLineDivisor(line));
+  // Retail and VAT are based on every supplied unit. The free 2+1 unit and
+  // any manual discount are represented together as a discount amount.
+  const factor=Math.max(0,Number(quantity)||0)/Math.max(1,getLineDivisor(line));
   const retail=Math.max(0,(Number(line.item.retail)||0)*factor);
   const listedVatInclusive=Math.max(0,(Number(line.item.priceVat)||0)*factor);
   const total=getLinePriceVat(line,quantity);
   const vatRate=Math.max(0,Number(line.item.vat)||0);
-  // A manual final-price override is not a discount. Show VAT contained in
-  // that overridden final amount and keep the discount row hidden.
   if(line.manualPriceVatTotal!==null&&line.manualPriceVatTotal!==undefined){
     const vat=vatRate>0?total-(total/(1+vatRate/100)):0;
     return {retail,vat:Math.max(0,vat),discount:0,total,discountPercent:0};
   }
   const vat=Math.max(0,listedVatInclusive-retail);
   const discount=Math.max(0,listedVatInclusive-total);
-  return {retail,vat,discount,total,discountPercent:discount>0?(Number(line.discountPercent)||0):0};
+  const rule=offerRuleForLine(line);
+  const label=rule?`${rule.buy}+${rule.free} offer`:"";
+  return {retail,vat,discount,total,discountPercent:discount>0?(Number(line.discountPercent)||0):0,discountLabel:label};
 }
 function renderLinePriceBreakdown(line,quantity,index){
   if(!line||!line.item)return "—";
   const b=getLinePriceBreakdown(line,quantity);
   const rows=[`<div class="price-breakdown-line"><span class="label">Retail</span><span class="value">${money(b.retail)} AED</span></div>`];
   if(b.vat>0.00001)rows.push(`<div class="price-breakdown-line"><span class="label">VAT</span><span class="value">${money(b.vat)} AED</span></div>`);
-  if(b.discount>0.00001)rows.push(`<div class="price-breakdown-line discount"><span class="label">Discount${b.discountPercent>0?` (${money(b.discountPercent)}%)`:""}</span><span class="value">−${money(b.discount)} AED</span></div>`);
+  if(b.discount>0.00001)rows.push(`<div class="price-breakdown-line discount"><span class="label">Discount${b.discountLabel?` (${b.discountLabel})`:b.discountPercent>0?` (${money(b.discountPercent)}%)`:""}</span><span class="value">−${money(b.discount)} AED</span></div>`);
   rows.push(`<div class="price-breakdown-line grand"><span class="label">Total Amount</span><span class="value">${money(b.total)} AED</span></div>`);
   rows.push(`<div style="text-align:right;margin-top:3px"><button type="button" class="price-edit-btn" data-price-edit="${index}" title="Edit final VAT-inclusive price">✎ Edit final price</button>${line.manualPriceVatTotal!==null&&line.manualPriceVatTotal!==undefined?`<small class="price-override-tag">Custom</small>`:""}</div>`);
   return `<div class="price-breakdown">${rows.join("")}</div>`;
@@ -1455,7 +1493,7 @@ function renderInvoiceRows(){
       <td>${item?`<input type="number" class="discount-input" data-discount="${index}" min="0" max="100" step="0.01" value="${Number(line.discountPercent)||0}" aria-label="Discount percentage">`:"—"}</td>
       <td class="data-cell price-total-cell">${item?renderLinePriceBreakdown(line,quantity,index):"—"}</td>
       <td><div class="row-button-group">
-        ${index===0?`<button class="add-btn" type="button" title="Add or confirm item; keep the action on the top row" aria-label="Add or confirm item on top row" data-top-add>+</button>`:""}
+        ${index===0&&item?`<button class="add-btn" type="button" title="Add or confirm this item" aria-label="Add or confirm item on top row" data-top-add>+</button>`:""}
         <button class="remove-row-btn" type="button" title="Remove this item row" aria-label="Remove item row" data-remove="${index}">×</button>
       </div></td>`;
     tbody.appendChild(tr);
@@ -1495,15 +1533,15 @@ function renderInvoiceRows(){
       const value=raw===""?"":Math.floor(Number(raw));
       if(value===""||value>=0){
         invoiceLines[index].quantity=value;
-        const row=event.currentTarget.closest("tr");
-        const item=invoiceLines[index].item;
-        if(item){
-          // Retail is the item's unit retail price; only the VAT-inclusive total
-          // changes with quantity (and remains zero when quantity is zero).
-          row.cells[4].textContent=money(item.retail);
-          row.cells[7].innerHTML=renderLinePriceBreakdown(invoiceLines[index],value,index);
-          const editPriceButton=row.cells[7].querySelector("[data-price-edit]");if(editPriceButton)editPriceButton.addEventListener("click",()=>openManualPriceEditor(index));
-        }
+        // Recalculate every line because a grouped 2+1 offer can span
+        // several selected products (for example, 1 + 1 + 1).
+        tbody.querySelectorAll("tr").forEach((row,rowIndex)=>{
+          const current=invoiceLines[rowIndex];
+          if(!current?.item)return;
+          row.cells[7].innerHTML=renderLinePriceBreakdown(current,current.quantity,rowIndex);
+          const editPriceButton=row.cells[7].querySelector("[data-price-edit]");
+          if(editPriceButton)editPriceButton.addEventListener("click",()=>openManualPriceEditor(rowIndex));
+        });
         updateTotal();
       }
     });
@@ -2537,13 +2575,16 @@ function printInvoice(number){
   const date=formatDate(invoice.createdAt);
   const rows=invoice.lines.map(line=>{
     const qty=Math.max(1,Number(line.quantity)||1);
-    const total=line.priceVatTotal??(Number(line.priceVat)||0)*qty;
-    const unit=qty>0?total/qty:(Number(line.priceVat)||0);
+    const divisor=Math.max(1,Number(line.unitCount)||1);
+    // UNIT is the retail price (excluding VAT); TOTAL is the saved final
+    // VAT-inclusive line total after any applicable offer/discount.
+    const unitRetail=Math.max(0,(Number(line.retail)||0)/divisor);
+    const total=Number(line.priceVatTotal??((Number(line.priceVat)||0)*(qty/divisor)))||0;
     return`
       <tr>
         <td class="product">${escapeHtml(line.name)}</td>
         <td class="qty">${qty} ${escapeHtml(line.unit||"Box")}</td>
-        <td class="unit">${money(unit)}</td>
+        <td class="unit">${money(unitRetail)}</td>
         <td class="amount">${money(total)}</td>
       </tr>`;
   }).join("");
@@ -2642,9 +2683,9 @@ td{font-size:11px;font-weight:900;color:#000!important;padding:6px 1px;vertical-
     <tbody>${rows}</tbody>
   </table>
   <div class="totals">
-    <div class="total-line"><span>Total Retail</span><span>${money(invoiceBreakdown.retail)} AED</span></div>
-    <div class="total-line"><span>Total VAT</span><span>${money(invoiceBreakdown.vat)} AED</span></div>
-    <div class="total-line"><span>Total Discount</span><span>−${money(invoiceBreakdown.discount)} AED</span></div>
+    <div class="total-line"><span>Subtotal</span><span>${money(invoiceBreakdown.retail)} AED</span></div>
+    <div class="total-line"><span>VAT</span><span>${money(invoiceBreakdown.vat)} AED</span></div>
+    ${invoiceBreakdown.discount>0.00001?`<div class="total-line"><span>Discount</span><span>−${money(invoiceBreakdown.discount)} AED</span></div>`:""}
     <div class="total-line grand"><span>Total Amount</span><span>${money(invoiceGrandTotal)} AED</span></div>
   </div>
   <div class="rule"></div>
