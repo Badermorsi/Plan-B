@@ -256,6 +256,42 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 @media(max-width:760px){.branch-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.branch-choice{padding:19px 17px;min-height:112px;gap:13px}.branch-choice .branch-symbol{flex-basis:50px;width:50px;height:50px;border-radius:16px}.branch-choice strong{font-size:17px}}
 @media(max-width:480px){#branchChooser{padding:20px 14px}.branch-choice-grid{grid-template-columns:1fr;gap:12px}.branch-choice{min-height:94px}.branch-chooser-inner p{margin-bottom:25px}.branch-chooser-inner h1{font-size:34px}}
 @media(prefers-reduced-motion:reduce){.branch-choice,.branch-choice .branch-arrow{transition:none}}
+
+/* ===== DARK MINT / EDITORIAL BRANCH SELECTOR ===== */
+#branchChooser{
+  background:
+    radial-gradient(ellipse at 50% -18%,rgba(77,190,151,.24),transparent 48%),
+    radial-gradient(ellipse at 100% 100%,rgba(20,112,91,.38),transparent 42%),
+    linear-gradient(135deg,#062f2c 0%,#08483f 48%,#063a35 100%);
+  font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+}
+#branchChooser:before,#branchChooser:after{border-color:rgba(171,239,211,.10);box-shadow:0 0 0 38px rgba(171,239,211,.025),0 0 0 78px rgba(171,239,211,.018)}
+.branch-chooser-inner{width:min(1120px,100%);padding:30px 0 38px;color:#f0fff8}
+.branch-chooser-kicker{color:#b9f2d8;border:1px solid rgba(177,239,210,.24);background:rgba(222,255,240,.075);box-shadow:0 8px 30px rgba(0,0,0,.12);backdrop-filter:blur(16px);font-size:10px;letter-spacing:2.5px;padding:10px 18px}
+.branch-chooser-kicker:before{background:#73e2b2;box-shadow:0 0 0 5px rgba(115,226,178,.13),0 0 18px rgba(115,226,178,.75)}
+.branch-chooser-inner h1{color:#f4fff9;font-size:clamp(38px,5vw,58px);letter-spacing:-2.8px;font-weight:800;margin-bottom:13px;text-shadow:0 5px 28px rgba(0,0,0,.16)}
+.branch-chooser-inner p{color:rgba(220,246,233,.72);font-size:15px;letter-spacing:.01em;margin:0 0 42px}
+.branch-choice-grid{gap:17px}
+.branch-choice{
+  min-height:132px;padding:23px 22px;gap:18px;border-radius:21px;
+  border:1px solid rgba(211,255,232,.48);
+  background:linear-gradient(145deg,rgba(248,255,251,.98),rgba(225,246,235,.96));
+  color:#103d32;box-shadow:0 18px 38px rgba(0,15,12,.22),inset 0 1px 0 rgba(255,255,255,.98);
+  transition:transform .24s cubic-bezier(.2,.8,.2,1),box-shadow .24s,border-color .24s,background .24s;
+}
+.branch-choice:before{inset:0;background:linear-gradient(112deg,rgba(77,177,132,.12),transparent 50%,rgba(255,255,255,.7));opacity:1}
+.branch-choice:after{right:-44px;top:-60px;width:150px;height:150px;border-color:rgba(34,132,91,.12);box-shadow:0 0 0 19px rgba(34,132,91,.035),0 0 0 40px rgba(34,132,91,.022)}
+.branch-choice:hover{transform:translateY(-6px) scale(1.012);border-color:rgba(159,242,197,.98);background:linear-gradient(145deg,#fff,#e9fff2);box-shadow:0 26px 48px rgba(0,15,12,.31),0 0 0 1px rgba(159,242,197,.24),inset 0 1px 0 #fff}
+.branch-choice .branch-symbol{flex-basis:58px;width:58px;height:58px;border-radius:18px;background:linear-gradient(145deg,#d9f6e7,#b8e9d0);color:#087b5a;box-shadow:inset 0 1px 0 #fff,0 8px 19px rgba(20,111,76,.13)}
+.branch-choice .branch-symbol svg{width:27px;height:27px;filter:none}
+.branch-choice strong{color:#123f32;font-size:20px;font-weight:800;letter-spacing:-.55px}
+.branch-choice small{color:#779587;font-size:9px;letter-spacing:1.35px;margin-top:10px}
+.branch-choice small:before{background:#21a875;box-shadow:0 0 0 3px rgba(33,168,117,.12)}
+.branch-choice .branch-arrow{width:34px;height:34px;flex-basis:34px;border-radius:12px;background:#e2f4e9;color:#16845f;font-size:24px;font-weight:500}
+.branch-choice:hover .branch-arrow{background:#087b5a;color:#fff;transform:translateX(4px)}
+@media(max-width:760px){.branch-chooser-inner{padding:16px 0 22px}.branch-chooser-inner h1{font-size:39px;letter-spacing:-1.8px}.branch-chooser-inner p{font-size:13px;margin-bottom:28px}.branch-choice{min-height:112px;padding:18px 15px;border-radius:18px}.branch-choice strong{font-size:17px}}
+@media(max-width:480px){#branchChooser{padding:20px 14px}.branch-chooser-inner h1{font-size:34px}.branch-choice-grid{grid-template-columns:1fr}}
+
 </style>
 <div id="branchChooser" aria-label="Choose pharmacy branch">
  <div class="branch-chooser-inner">
