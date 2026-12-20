@@ -214,6 +214,16 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 .discount-input{width:68px;padding:7px 5px;border:1px solid #dce5ed;border-radius:8px;text-align:center;font-size:12px}
 #manualPriceModal .field input,#manualPriceModal .field textarea{width:100%;padding:11px;border:1px solid #dce5ed;border-radius:9px;font:13px Arial,sans-serif}
 .offer-active-name{display:inline}
+
+.offer-items-modal{width:min(900px,96vw);max-height:88vh;display:flex;flex-direction:column;overflow:hidden}
+.offer-items-table-wrap{max-height:58vh;overflow:auto;margin:12px 0}
+.offer-items-table{width:100%;min-width:620px;border-collapse:collapse}
+.offer-items-table th,.offer-items-table td{padding:10px 12px;border-bottom:1px solid #e3ebe6;text-align:left;vertical-align:middle}
+.offer-items-table th:first-child,.offer-items-table td:first-child{width:48px;text-align:center}
+.offer-items-table input[type=checkbox]{width:17px;height:17px;cursor:pointer}
+.offer-items-modal .modal-actions{display:flex;justify-content:flex-end;gap:9px;padding-top:8px}
+.offer-info-btn{border:0;background:#fff4d6;border-radius:50%;width:28px;height:28px;cursor:pointer;margin-left:7px}
+
 </style>
 </head>
 <body>
@@ -271,6 +281,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
   <div class="customer-section">
     <h3>Customer Details (All fields are mandatory)</h3>
     <div class="customer-grid">
+      <div class="field"><label for="channelSource">Channel Source *</label><input id="channelSource" required list="channelSourceOptions" placeholder="Search / choose channel"><datalist id="channelSourceOptions"><option value="Call Center"><option value="Whatsapp"><option value="E-commerce"><option value="Talabat"><option value="Instashop"><option value="Nownow"><option value="Deliveroo"><option value="Rx Support"><option value="Cash Support"></datalist></div>
       <div class="field"><label for="customerNumber">Customer Number *</label><input id="customerNumber" type="text" placeholder="Enter customer number" required></div>
       <div class="field"><label for="customerName">Customer Name *</label><input id="customerName" type="text" placeholder="Enter customer name" required></div>
       <div class="field"><label for="areaName">Area Name *</label><input id="areaName" type="text" placeholder="Enter area name" required></div>
@@ -286,7 +297,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
         </select>
       </div>
       <div class="field salesman-field"><label for="salesman">Salesman *</label><input id="salesman" type="text" placeholder="Enter salesman code or name" required></div>
-      <div class="field"><label for="channelSource">Channel Source *</label><input id="channelSource" required list="channelSourceOptions" placeholder="Search / choose channel"><datalist id="channelSourceOptions"><option value="Call Center"><option value="Whatsapp"><option value="E-commerce"><option value="Talabat"><option value="Instashop"><option value="Nownow"><option value="Deliveroo"><option value="Rx Support"><option value="Cash Support"></datalist></div>
+
       <div class="field" id="referralSourceField" style="display:none"><label for="referralSource">Referral Source *</label><input id="referralSource" type="text" list="referralSourceOptions" placeholder="Search / choose branch" autocomplete="off"><datalist id="referralSourceOptions"></datalist></div>
       <div class="field"><label for="customerReference">Customer Reference <span id="customerReferenceRequiredMark" style="color:#d94355;display:none">*</span></label><input id="customerReference" type="text" placeholder="Enter customer reference (if available)"></div>
     </div>
@@ -492,6 +503,15 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
   </div>
 </div>
 
+<div id="offerItemsModal" class="modal-backdrop" style="display:none" role="dialog" aria-modal="true" aria-labelledby="offerItemsTitle">
+  <div class="order-text-modal offer-items-modal">
+    <div class="modal-heading"><h2 id="offerItemsTitle">Eligible campaign items</h2><button id="offerItemsCloseTop" class="modal-close" type="button" aria-label="Close">×</button></div>
+    <p id="offerItemsSubtitle" class="modal-hint"></p>
+    <div class="table-wrap offer-items-table-wrap"><table class="invoice-table offer-items-table"><thead><tr><th><input id="offerSelectAll" type="checkbox" aria-label="Select all"></th><th>Item SKU</th><th>Item Name</th><th>Offer</th></tr></thead><tbody id="offerItemsRows"></tbody></table></div>
+    <div class="modal-actions"><button id="offerItemsClose" class="secondary-btn" type="button">Close</button><button id="offerItemsAdd" class="primary-btn" type="button" disabled>Add Selected</button></div>
+  </div>
+</div>
+
 <div id="preparedRemoveModal" class="modal-backdrop" style="display:none" role="dialog" aria-modal="true" aria-labelledby="preparedRemoveTitle">
   <div class="order-text-modal" style="width:min(440px,100%)">
     <div class="modal-heading"><h2 id="preparedRemoveTitle">Remove prepared item?</h2></div>
@@ -509,7 +529,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 
 const DATABASE_URL="./APG%20Master.json";
 const UNIT_DATABASE_URL="./Unit%20dose.json";
-const OFFERS_WORKBOOK_URL="./Monthly%20Offers.xlsx";
+const OFFERS_WORKBOOK_URL="./Online%20Campaign.xlsb";
 const INVOICES_KEY="pharmacyPlanB_invoices_v1";
 const SERIAL_KEY="pharmacyPlanB_nextInvoiceSerial_v1";
 const EMERGENCY_MODE_KEY="pharmacyPlanB_emergencyLocalMode_v1";
@@ -1187,34 +1207,132 @@ function getLineDivisor(line){
   if(rule&&rule.count>0)return Number(rule.count);
   return 1;
 }
+function normalizedOfferChannel(value){
+  const v=String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"");
+  if(v==="whatsapp"||v==="callcenter")return "offline";
+  if(["talabat","instashop","nownow","deliveroo"].includes(v))return "online";
+  if(v==="ecommerce")return "ecommerce";
+  return "";
+}
+function offerValueForChannel(offer,channel){
+  const kind=normalizedOfferChannel(channel);
+  return kind==="offline"?offer.offlineOffer:kind==="online"?offer.onlineOffer:kind==="ecommerce"?offer.ecommerceOffer:"";
+}
+function offerText(value){
+  if(typeof value==="number"&&value>0&&value<=1)return `${Math.round(value*10000)/100}%`;
+  const text=String(value??"").trim();
+  if(!text||/^no$/i.test(text))return "";
+  const n=Number(text);
+  if(Number.isFinite(n)&&n>0&&n<=1)return `${Math.round(n*10000)/100}%`;
+  return text;
+}
+function offerDiscountPercent(value){
+  if(typeof value==="number")return value>0&&value<=1?value*100:0;
+  const t=String(value??"").trim();
+  if(!t||/^no$/i.test(t))return 0;
+  const n=Number(t.replace("%",""));
+  if(!Number.isFinite(n)||n<=0)return 0;
+  return t.includes("%")?n:(n<=1?n*100:0);
+}
+function offerStrength(value){
+  const pct=offerDiscountPercent(value);if(pct>0)return pct;
+  const m=String(value??"").match(/(\d+)\s*\+\s*(\d+)/);
+  if(m){const buy=Number(m[1]),get=Number(m[2]);if(buy+get>0)return get/(buy+get)*100;}
+  return 0;
+}
+function isValidChannelSource(value){
+  const v=String(value||"").trim().toLowerCase();
+  return ["call center","whatsapp","e-commerce","talabat","instashop","nownow","deliveroo","rx support","cash support"].includes(v);
+}
+function offerDatesMatch(a,b){
+  const dateKey=v=>{const d=parseOfferDate(v);return d?`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`:"";};
+  return dateKey(a.activeFrom)===dateKey(b.activeFrom)&&dateKey(a.activeTo)===dateKey(b.activeTo);
+}
+function isOfferActive(o){
+  const today=new Date();today.setHours(0,0,0,0);
+  const from=parseOfferDate(o.activeFrom),to=parseOfferDate(o.activeTo);
+  if(from&&today<from)return false;
+  if(to){to.setHours(23,59,59,999);if(today>to)return false;}
+  return true;
+}
+function getOfferRemarkMode(o){
+  const r=String(o.offerRemark||"").toLowerCase().replace(/[^a-z]/g,"");
+  if(r.includes("singleitem"))return "single";
+  if(r.includes("fullrange")||r.includes("selecteditems")||r.includes("selectitem")||r.includes("sellectitem")||r==="select"||r==="selected")return "group";
+  return "single";
+}
+function getBestOffersForSku(sku,channel){
+  const key=String(sku||"").trim().toLowerCase();
+  const active=monthlyOffers.filter(o=>String(o.sku||"").trim().toLowerCase()===key&&offerValueForChannel(o,channel)&&isOfferActive(o));
+  if(!active.length)return [];
+  const byDates=new Map();
+  active.forEach(o=>{const k=`${parseOfferDate(o.activeFrom)?.getTime()||""}|${parseOfferDate(o.activeTo)?.getTime()||""}`;const prev=byDates.get(k);const score=offerStrength(offerValueForChannel(o,channel));const prevScore=prev?offerStrength(offerValueForChannel(prev,channel)):-1;if(!prev||score>prevScore)byDates.set(k,o);});
+  return [...byDates.values()];
+}
 function getActiveOffer(line){
   if(!line||!line.item)return null;
-  const sku=String(line.item.sku||"").trim().toLowerCase();
-  const channel=String($("channelSource")?.value||"").trim().toLowerCase();
-  const today=new Date();today.setHours(0,0,0,0);
-  return monthlyOffers.find(o=>{
-    if(String(o.sku||"").trim().toLowerCase()!==sku)return false;
-    if(o.channelSource&&o.channelSource.toLowerCase()!=="all"&&o.channelSource.toLowerCase()!==channel)return false;
-    const from=parseOfferDate(o.activeFrom),to=parseOfferDate(o.activeTo);
-    if(from&&today<from)return false;
-    if(to){to.setHours(23,59,59,999);if(today>to)return false;}
-    return true;
-  })||null;
+  const channel=$("channelSource")?.value||"";
+  const matches=getBestOffersForSku(line.item.sku,channel);
+  if(!matches.length)return null;
+  return matches.sort((a,b)=>offerStrength(offerValueForChannel(b,channel))-offerStrength(offerValueForChannel(a,channel)))[0];
+}
+function getCurrentOfferValue(line){const o=getActiveOffer(line);return o?offerValueForChannel(o,$("channelSource")?.value||""):"";}
+function syncAutoDiscount(line){
+  if(!line||!line.item||line.discountManuallyEdited)return;
+  line.discountPercent=offerDiscountPercent(getCurrentOfferValue(line));
 }
 function parseOfferDate(value){
-  if(!value)return null;
-  let d=value instanceof Date?new Date(value):new Date(value);
-  if(Number.isNaN(d.getTime())&&typeof value==="number")d=new Date(Date.UTC(1899,11,30)+value*86400000);
+  if(value===null||value===undefined||value==="")return null;
+  let d;
+  if(value instanceof Date)d=new Date(value);
+  else if(typeof value==="number"&&value>20000&&value<80000)d=new Date(Date.UTC(1899,11,30)+value*86400000);
+  else d=new Date(value);
   if(Number.isNaN(d.getTime()))return null;
   d.setHours(0,0,0,0);return d;
 }
+function getOfferFamilyKey(name){
+  const words=String(name||"").trim().toLowerCase().replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(Boolean);
+  return words[0]||"";
+}
+function openOfferItems(index){
+  const line=invoiceLines[index],offer=getActiveOffer(line),channel=$("channelSource").value;
+  if(!line||!line.item||!offer){alert("No active offer for this item and selected Channel Source.");return;}
+  const value=offerValueForChannel(offer,channel),remarkMode=getOfferRemarkMode(offer),family=getOfferFamilyKey(line.item.name);
+  const candidates=monthlyOffers.filter(o=>{
+    if(!isOfferActive(o)||String(offerValueForChannel(o,channel))!==String(value)||!offerDatesMatch(o,offer))return false;
+    if(remarkMode==="single")return String(o.sku).toLowerCase()===String(line.item.sku).toLowerCase();
+    if(getOfferRemarkMode(o)!=="group")return false;
+    const candidate=items.find(it=>String(it.sku).trim().toLowerCase()===String(o.sku).trim().toLowerCase());
+    return candidate&&getOfferFamilyKey(candidate.name)===family;
+  });
+  const unique=new Map();
+  candidates.forEach(o=>{const sku=String(o.sku).trim().toLowerCase();const prev=unique.get(sku);if(!prev||offerDiscountPercent(offerValueForChannel(o,channel))>offerDiscountPercent(offerValueForChannel(prev,channel)))unique.set(sku,o);});
+  if(!unique.has(String(line.item.sku).toLowerCase()))unique.set(String(line.item.sku).toLowerCase(),offer);
+  const list=[...unique.values()].map(o=>({offer:o,item:items.find(it=>String(it.sku).trim().toLowerCase()===String(o.sku).trim().toLowerCase())})).filter(x=>x.item);
+  $("offerItemsTitle").textContent=`${offerText(value)} offer items`;
+  $("offerItemsSubtitle").textContent=`${channel} · ${remarkMode==="single"?"Single item offer":"Eligible related items with matching offer and campaign dates"}`;
+  $("offerItemsRows").innerHTML=list.map(({offer:o,item:it})=>`<tr><td><input type="checkbox" class="offer-item-check" data-sku="${escapeHtml(it.sku)}" aria-label="Select ${escapeHtml(it.name)}"></td><td>${escapeHtml(it.sku)}</td><td>${escapeHtml(it.name)}</td><td>${escapeHtml(offerText(offerValueForChannel(o,channel)))}</td></tr>`).join("");
+  const update=()=>{$("offerItemsAdd").disabled=!$("offerItemsRows").querySelector(".offer-item-check:checked");const boxes=[...$("offerItemsRows").querySelectorAll(".offer-item-check")];$("offerSelectAll").checked=boxes.length>0&&boxes.every(b=>b.checked);};
+  $("offerItemsRows").querySelectorAll(".offer-item-check").forEach(box=>box.addEventListener("change",update));
+  $("offerSelectAll").checked=false;$("offerSelectAll").onchange=()=>{$("offerItemsRows").querySelectorAll(".offer-item-check").forEach(box=>box.checked=$("offerSelectAll").checked);update();};
+  $("offerItemsAdd").onclick=()=>{
+    const selected=[...$("offerItemsRows").querySelectorAll(".offer-item-check:checked")].map(box=>items.find(it=>String(it.sku).toLowerCase()===box.dataset.sku.toLowerCase())).filter(Boolean);
+    const added=[],duplicates=[];
+    selected.forEach(it=>{if(findDuplicateInvoiceLine(it)>=0){duplicates.push(`${it.name} (${it.sku})`);return;}const fresh={item:it,query:"",quantity:"",committed:true,unit:"Box",unitCount:getUnitRule(it)?.count||null,discountPercent:offerDiscountPercent(getCurrentOfferValue({item:it})),discountManuallyEdited:false};const blank=invoiceLines.findIndex(l=>!l.item&&!String(l.query||"").trim());if(blank>=0)invoiceLines[blank]=fresh;else invoiceLines.push(fresh);added.push(it.name);});
+    if(!invoiceLines.some(l=>!l.item&&!String(l.query||"").trim()))invoiceLines.unshift(createBlankLine());
+    $("offerItemsModal").style.display="none";renderInvoiceRows();
+    let message=added.length?`Added:\n${added.join("\n")}`:"No new items were added.";if(duplicates.length)message+=`\n\nAlready in this invoice (skipped):\n${duplicates.join("\n")}`;alert(message);
+  };
+  $("offerItemsModal").style.display="flex";
+}
+function closeOfferItems(){$("offerItemsModal").style.display="none";}
+$("offerItemsClose").addEventListener("click",closeOfferItems);$("offerItemsCloseTop").addEventListener("click",closeOfferItems);
+$("offerItemsModal").addEventListener("click",e=>{if(e.target===$("offerItemsModal"))closeOfferItems();});
 function getOfferAdjustedQuantity(line,quantity){
   const q=Math.max(0,Number(quantity)||0),o=getActiveOffer(line);if(!o||q<=0)return q;
-  const type=String(o.offerType||"").toLowerCase().replace(/[^a-z]/g,"");
-  const buy=Math.max(0,Number(o.buyQty)||0),get=Math.max(0,Number(o.getQty)||0);
-  if((type.includes("buyget")||type.includes("bogo")||type.includes("buyxgety")||(buy>0&&get>0))&&buy>0&&get>0){
-    const bundles=Math.floor(q/(buy+get));return q-bundles*get;
-  }
+  const raw=String(offerValueForChannel(o,$("channelSource")?.value||"")).trim();
+  const match=raw.match(/(\d+)\s*\+\s*(\d+)/);
+  if(match){const buy=Number(match[1]),get=Number(match[2]);if(buy>0&&get>0){const bundles=Math.floor(q/(buy+get));return q-bundles*get;}}
   return q;
 }
 function getLinePriceVat(line,quantity){
@@ -1224,16 +1342,9 @@ function getLinePriceVat(line,quantity){
   let total=(Number(line.item.priceVat)||0)*adjusted/getLineDivisor(line);
   const manualDiscount=Math.max(0,Math.min(100,Number(line.discountPercent)||0));
   total*=1-manualDiscount/100;
-  const offer=getActiveOffer(line),offerPct=Number(offer?.discountPercent)||0;
-  if(offerPct>0)total*=Math.max(0,1-offerPct/100);
   return total;
 }
-function showOfferInfo(index){
-  const line=invoiceLines[index],o=getActiveOffer(line);
-  if(!o){alert("No active offer for this item and selected Channel Source.");return;}
-  const details=[o.offerName||o.offerType||"Active offer",o.description||"",o.buyQty&&o.getQty?`Buy ${o.buyQty} + Get ${o.getQty}`:"",o.discountPercent?`Discount: ${o.discountPercent}%`:"",o.activeFrom||o.activeTo?`Valid: ${o.activeFrom||"—"} to ${o.activeTo||"—"}`:"",o.channelSource?`Channel: ${o.channelSource}`:""].filter(Boolean).join("\n");
-  alert(details);
-}
+function showOfferInfo(index){openOfferItems(index);}
 function openManualPriceEditor(index){
   const line=invoiceLines[index];if(!line||!line.item)return;
   const current=getLinePriceVat(line,Number(line.quantity)||0);
@@ -1316,6 +1427,7 @@ function renderInvoiceRows(){
 
   tbody.querySelectorAll(".search-input").forEach(input=>{
     input.addEventListener("focus",()=>{
+      if(!isValidChannelSource($("channelSource").value)){alert("Please select a valid Channel Source before adding or scanning items.");$("channelSource").focus();input.blur();return;}
       const index=Number(input.dataset.index);
       const line=invoiceLines[index];
       // Keep a selected, unconfirmed SKU visible when the field is clicked.
@@ -1331,7 +1443,7 @@ function renderInvoiceRows(){
   tbody.querySelectorAll("[data-discount]").forEach(input=>{
     input.addEventListener("input",event=>{
       const index=Number(event.currentTarget.dataset.discount),value=Number(event.currentTarget.value);
-      if(Number.isFinite(value)&&value>=0&&value<=100){invoiceLines[index].discountPercent=value;const row=event.currentTarget.closest("tr");row.cells[7].innerHTML=`${money(getLinePriceVat(invoiceLines[index],invoiceLines[index].quantity))} <button type="button" class="price-edit-btn" data-price-edit="${index}" title="Edit final VAT-inclusive price">✎</button>${invoiceLines[index].manualPriceVatTotal!==null&&invoiceLines[index].manualPriceVatTotal!==undefined?`<small class="price-override-tag">Custom</small>`:""}`;row.cells[7].querySelector("[data-price-edit]").addEventListener("click",()=>openManualPriceEditor(index));updateTotal();}
+      if(Number.isFinite(value)&&value>=0&&value<=100){invoiceLines[index].discountPercent=value;invoiceLines[index].discountManuallyEdited=true;const row=event.currentTarget.closest("tr");row.cells[7].innerHTML=`${money(getLinePriceVat(invoiceLines[index],invoiceLines[index].quantity))} <button type="button" class="price-edit-btn" data-price-edit="${index}" title="Edit final VAT-inclusive price">✎</button>${invoiceLines[index].manualPriceVatTotal!==null&&invoiceLines[index].manualPriceVatTotal!==undefined?`<small class="price-override-tag">Custom</small>`:""}`;row.cells[7].querySelector("[data-price-edit]").addEventListener("click",()=>openManualPriceEditor(index));updateTotal();}
     });
     input.addEventListener("change",()=>renderInvoiceRows());
   });
@@ -1465,6 +1577,7 @@ function searchItems(query){
   return starts.concat(contains).slice(0,20);
 }
 function onSearchInput(event){
+  if(!isValidChannelSource($("channelSource").value)){alert("Please select a valid Channel Source before adding or scanning items.");event.currentTarget.value="";return;}
   const input=event.currentTarget;
   const index=Number(input.dataset.index);
   const query=input.value;
@@ -1490,6 +1603,7 @@ function onSearchInput(event){
   });
 }
 function onSearchKeydown(event){
+  if(event.key==="Enter"&&!isValidChannelSource($("channelSource").value)){event.preventDefault();alert("Please select Channel Source before adding or scanning items.");$("channelSource").focus();return;}
   if(event.key==="Enter"){
     event.preventDefault();
     const index=Number(event.currentTarget.dataset.index);
@@ -1521,13 +1635,14 @@ function rejectDuplicateInvoiceItem(item,excludeIndex=-1){
   return true;
 }
 function selectItem(index,item){
+  if(!isValidChannelSource($("channelSource").value)){alert("Please select a valid Channel Source before adding or scanning items.");$("channelSource").focus();return;}
   if(rejectDuplicateInvoiceItem(item,index)){
     const input=$("invoiceRows").querySelector(`[data-index="${index}"]`);
     if(input){input.value="";invoiceLines[index].query="";input.focus();}
     return;
   }
   const quantity=Number.isFinite(Number(invoiceLines[index]?.quantity))?Math.max(0,Number(invoiceLines[index].quantity)):0;
-  invoiceLines[index]={item,query:"",quantity,committed:false,unit:"Box",unitCount:(getUnitRule(item)?.count||null)};
+  invoiceLines[index]={item,query:"",quantity,committed:false,unit:"Box",unitCount:(getUnitRule(item)?.count||null),discountPercent:offerDiscountPercent(getCurrentOfferValue({item})),discountManuallyEdited:false};
   renderInvoiceRows();
 }
 function updateTotal(){
@@ -1670,6 +1785,7 @@ function resetInvoiceForm(){
 }
 let invoiceSaveInProgress=false;
 async function createInvoice(){
+  if(!isValidChannelSource($("channelSource").value)){alert("Please select a valid Channel Source before creating the invoice.");$("channelSource").focus();return;}
   // Lock synchronously before any validation, modal handling, or async work.
   // This prevents rapid double-clicks from starting a second invoice save.
   if(invoiceSaveInProgress)return;
@@ -1740,7 +1856,7 @@ async function createInvoice(){
       sku:line.item.sku,name:line.item.name,retail:line.item.retail,
       vat:line.item.vat,priceVat:line.item.priceVat,quantity,
       unit:line.unit||"Box",unitCount:getLineDivisor(line),
-      retailTotal:line.item.retail,priceVatTotal:getLinePriceVat(line,quantity),discountPercent:Number(line.discountPercent)||0,manualPriceVatTotal:line.manualPriceVatTotal??null,manualPriceOriginalVatTotal:line.manualPriceOriginalVatTotal??null,manualPriceReason:line.manualPriceReason||"",manualPriceSalesman:line.manualPriceSalesman||""
+      retailTotal:line.item.retail,priceVatTotal:getLinePriceVat(line,quantity),discountPercent:Number(line.discountPercent)||0,discountManuallyEdited:!!line.discountManuallyEdited,manualPriceVatTotal:line.manualPriceVatTotal??null,manualPriceOriginalVatTotal:line.manualPriceOriginalVatTotal??null,manualPriceReason:line.manualPriceReason||"",manualPriceSalesman:line.manualPriceSalesman||""
     };
   });
   if(!lines.length){alert("Please add at least one item before saving the invoice.");return;}
@@ -1805,8 +1921,8 @@ async function createInvoice(){
     updateTotal();
   }
 }
-$("channelSource").addEventListener("input",()=>{updateChannelFields();if(invoiceLines.some(line=>line.item))renderInvoiceRows();});
-$("channelSource").addEventListener("change",()=>{updateChannelFields();if(invoiceLines.some(line=>line.item))renderInvoiceRows();});
+$("channelSource").addEventListener("input",()=>{updateChannelFields();invoiceLines.forEach(syncAutoDiscount);if(invoiceLines.some(line=>line.item))renderInvoiceRows();});
+$("channelSource").addEventListener("change",()=>{updateChannelFields();invoiceLines.forEach(syncAutoDiscount);if(invoiceLines.some(line=>line.item))renderInvoiceRows();});
 $("referralSource").addEventListener("change",selectReferralBranch);
 $("referralSource").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();selectReferralBranch();}});
 $("referralSourceOptions").innerHTML=REFERRAL_BRANCHES.map(([name])=>`<option value="${escapeHtml(name)}"></option>`).join("");
@@ -2127,7 +2243,7 @@ async function editInvoice(number){
       vat:Number(line.vat)||0,priceVat:Number(line.priceVat)||0,barcode:"",barcode2:""
     },
     query:line.sku,quantity:Math.max(1,Number(line.quantity)||1),committed:true,
-    unit:line.unit||"Box",unitCount:Number(line.unitCount)||null,discountPercent:Number(line.discountPercent)||0,manualPriceVatTotal:line.manualPriceVatTotal??null,manualPriceOriginalVatTotal:line.manualPriceOriginalVatTotal??null,manualPriceReason:line.manualPriceReason||"",manualPriceSalesman:line.manualPriceSalesman||""
+    unit:line.unit||"Box",unitCount:Number(line.unitCount)||null,discountPercent:Number(line.discountPercent)||0,discountManuallyEdited:!!line.discountManuallyEdited,manualPriceVatTotal:line.manualPriceVatTotal??null,manualPriceOriginalVatTotal:line.manualPriceOriginalVatTotal??null,manualPriceReason:line.manualPriceReason||"",manualPriceSalesman:line.manualPriceSalesman||""
   }));
   // Keep the next scan field at the top while existing invoice items flow below it.
   invoiceLines=[createBlankLine(),...savedInvoiceLines];
@@ -2570,13 +2686,13 @@ async function loadMonthlyOffers(){
   try{
     if(typeof XLSX==="undefined")throw new Error("Excel reader library unavailable");
     let workbook;
-    try{const response=await fetch(OFFERS_WORKBOOK_URL,{cache:"no-store"});if(!response.ok)throw new Error("Offers workbook not uploaded yet");const buffer=await response.arrayBuffer();await cacheOfflineAsset("monthly-offers",buffer);workbook=XLSX.read(buffer,{type:"array",cellDates:true});}
+    try{const response=await fetch(OFFERS_WORKBOOK_URL,{cache:"no-store"});if(!response.ok)throw new Error("Online Campaign.xlsb not found on GitHub");const buffer=await response.arrayBuffer();await cacheOfflineAsset("monthly-offers",buffer);workbook=XLSX.read(buffer,{type:"array",cellDates:true});}
     catch(networkError){const cached=await readOfflineAsset("monthly-offers");if(!cached)throw networkError;workbook=XLSX.read(cached,{type:"array",cellDates:true});}
     const sheet=workbook.Sheets[workbook.SheetNames[0]],rows=XLSX.utils.sheet_to_json(sheet,{defval:""});
     const pick=(row,names)=>{for(const name of names){const key=Object.keys(row).find(k=>k.toLowerCase().replace(/[^a-z0-9]/g,"")===name.toLowerCase().replace(/[^a-z0-9]/g,""));if(key!==undefined)return row[key];}return "";};
-    monthlyOffers=rows.map(row=>({sku:String(pick(row,["SKU","Item SKU","Proactive ID","Item Code"])).trim(),channelSource:String(pick(row,["Channel Source","Channel","Source"])).trim(),activeFrom:pick(row,["Active From","Start Date","From Date"]),activeTo:pick(row,["Active To","End Date","To Date"]),offerType:String(pick(row,["Offer Type","Offer","Type"])).trim(),offerName:String(pick(row,["Offer Name","Offer Title"])).trim(),description:String(pick(row,["Description","Offer Details","Details"])).trim(),buyQty:Number(pick(row,["Buy Qty","Buy Quantity","Buy X"]))||0,getQty:Number(pick(row,["Get Qty","Get Quantity","Get Y"]))||0,discountPercent:Number(pick(row,["Discount %","Discount Percent","Discount"]))||0})).filter(o=>o.sku);
-    offersLoadStatus="ready";if(invoiceLines.some(line=>line.item))renderInvoiceRows();console.info("Monthly offers loaded:",monthlyOffers.length);
-  }catch(error){offersLoadStatus="unavailable";monthlyOffers=[];console.info("Monthly offers inactive:",error.message);}
+    monthlyOffers=rows.map(row=>({sku:String(pick(row,["Item Code","SKU","Item SKU","Proactive ID"])).trim(),itemName:String(pick(row,["Item Name"])).trim(),offlineOffer:pick(row,["Offline Offer"]),onlineOffer:pick(row,["Online offer","Online Offer"]),ecommerceOffer:pick(row,["E-Commerce","Ecommerce"]),offerRemark:String(pick(row,["Offer remark","Offer Remark"])).trim(),activeFrom:pick(row,["Start Date"]),activeTo:pick(row,["End Date"])})).filter(o=>o.sku);
+    offersLoadStatus="ready";invoiceLines.forEach(syncAutoDiscount);if(invoiceLines.some(line=>line.item))renderInvoiceRows();console.info("Online Campaign loaded:",monthlyOffers.length);
+  }catch(error){offersLoadStatus="unavailable";monthlyOffers=[];console.warn("Online Campaign inactive:",error.message);}
 }
 
 function clearRestoredColumnSearches(){document.querySelectorAll(".column-filter").forEach(input=>{input.value="";input.defaultValue="";input.removeAttribute("value");});}
