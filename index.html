@@ -543,6 +543,9 @@ let editLockInvoiceNumber=null;
 let editLockLostNotified=false;
 let preparationLockLostNotified=false;
 let preparationReleasePromise=Promise.resolve();
+let preparationReleaseInvoiceNumber=null;
+const workflowActionInFlight=new Set();
+let workflowBusyIndicator=null;
 const WORKFLOW_LOCK_TTL_MS=90000;
 const cloudMetaRef=cloudDb.collection("metadata").doc("system");
 let cloudReady=false;
@@ -718,7 +721,10 @@ function showTab(tabName){
   if(preparingInvoiceNumber&&tabName!=="prepare"){
     const releasingNumber=preparingInvoiceNumber;
     preparingInvoiceNumber=null;prepareRows=[];
-    preparationReleasePromise=releasePreparationLock(releasingNumber);
+    preparationReleaseInvoiceNumber=releasingNumber;
+    preparationReleasePromise=releasePreparationLock(releasingNumber).finally(()=>{
+      if(preparationReleaseInvoiceNumber===releasingNumber)preparationReleaseInvoiceNumber=null;
+    });
   }
   closeAllSuggestions();
   document.querySelectorAll(".tab").forEach(button=>button.classList.toggle("active",button.dataset.tab===tabName));
@@ -1525,10 +1531,36 @@ function actionButtons(invoice,stage){
   if(invoice.status!=="completed"&&invoice.status!=="cancelled"&&stage!=="completed"&&stage!=="cancelled")buttons+=`<button class="icon-btn delete-btn" type="button" title="Cancel" aria-label="Cancel" data-cancel="${n}">✕</button>`;
   return `<div class="workflow-actions">${buttons}</div>`;
 }
+function showWorkflowBusy(message){
+  if(!workflowBusyIndicator){
+    workflowBusyIndicator=document.createElement("div");
+    workflowBusyIndicator.id="workflowBusyIndicator";
+    workflowBusyIndicator.setAttribute("role","status");
+    workflowBusyIndicator.setAttribute("aria-live","polite");
+    Object.assign(workflowBusyIndicator.style,{position:"fixed",top:"14px",left:"50%",transform:"translateX(-50%)",zIndex:"10050",padding:"11px 17px",borderRadius:"12px",background:"#173b32",color:"#fff",fontSize:"13px",fontWeight:"700",boxShadow:"0 8px 28px rgba(0,0,0,.2)",display:"none",maxWidth:"calc(100vw - 28px)",textAlign:"center"});
+    document.body.appendChild(workflowBusyIndicator);
+  }
+  workflowBusyIndicator.textContent=message;
+  workflowBusyIndicator.style.display="block";
+}
+function hideWorkflowBusy(){if(workflowBusyIndicator)workflowBusyIndicator.style.display="none";}
+async function runWorkflowAction(button,key,message,action){
+  if(workflowActionInFlight.has(key))return;
+  workflowActionInFlight.add(key);
+  const originalTitle=button?.title||"";
+  if(button){button.disabled=true;button.setAttribute("aria-busy","true");button.title=message;}
+  showWorkflowBusy(message);
+  try{return await action();}
+  finally{
+    workflowActionInFlight.delete(key);
+    if(button&&button.isConnected){button.disabled=false;button.removeAttribute("aria-busy");button.title=originalTitle;}
+    if(!workflowActionInFlight.size)hideWorkflowBusy();
+  }
+}
 function bindWorkflowActions(tbody){
   tbody.querySelectorAll("[data-invoice]").forEach(b=>b.addEventListener("click",()=>openInvoice(b.dataset.invoice)));
-  tbody.querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",()=>editInvoice(b.dataset.edit)));
-  tbody.querySelectorAll("[data-prepare]").forEach(b=>b.addEventListener("click",()=>startPrepare(b.dataset.prepare)));
+  tbody.querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",()=>runWorkflowAction(b,"edit:"+b.dataset.edit,"Checking invoice lock…",()=>editInvoice(b.dataset.edit))));
+  tbody.querySelectorAll("[data-prepare]").forEach(b=>b.addEventListener("click",()=>runWorkflowAction(b,"prepare:"+b.dataset.prepare,"Checking preparation lock…",()=>startPrepare(b.dataset.prepare))));
   tbody.querySelectorAll("[data-order-text]").forEach(b=>b.addEventListener("click",()=>showOrderText(b.dataset.orderText)));
   tbody.querySelectorAll("[data-complete]").forEach(b=>b.addEventListener("click",()=>startComplete(b.dataset.complete)));
   tbody.querySelectorAll("[data-cancel]").forEach(b=>b.addEventListener("click",()=>cancelInvoice(b.dataset.cancel)));
@@ -1745,7 +1777,7 @@ async function editInvoice(number){
   if(!invoice)return;
   if(invoice.status==="completed"||invoice.status==="cancelled"){alert("Completed or cancelled invoices cannot be edited.");return;}
   try{
-    await preparationReleasePromise;
+    if(preparationReleaseInvoiceNumber===number)await preparationReleasePromise;
     const lock=await acquireEditLock(number);
     if(!lock.ok){alert("This invoice is currently being prepared on another device. Editing is blocked until Preparation for this invoice is closed.");return;}
   }catch(error){alert("Could not acquire the shared Edit lock. No changes were opened. Please check the live database connection and try again.");console.error(error);return;}
@@ -1951,16 +1983,26 @@ function updatePrepareCompletion(){
   $("finishPrepareBtn").disabled=!complete;
   if(complete)$("prepareStatus").textContent="All invoice items and quantities match. You can prepare this order.";
 }
+let finishPreparationInProgress=false;
 $("finishPrepareBtn").addEventListener("click",async()=>{
-  const invoice=invoices.find(i=>i.number===preparingInvoiceNumber);if(!invoice||$("finishPrepareBtn").disabled)return;
-  try{await assertPreparationLock(preparingInvoiceNumber);}catch(error){alert(error.message);showTab("pending");return;}
-  const preparer=$("preparedBy").value.trim();
-  if(!preparer){alert("Please enter the name or ID of the person who prepared this order.");$("preparedBy").focus();return;}
-  const merged=new Map((invoice.preparedItems||[]).map(item=>[String(item.sku).toLowerCase(),{...item}]));
-  prepareRows.filter(r=>r.confirmed).forEach(r=>{const key=String(r.item.sku).toLowerCase(),existing=merged.get(key);merged.set(key,{sku:r.item.sku,name:r.item.name,quantity:(existing?.quantity||0)+r.quantity});});
-  invoice.preparedItems=[...merged.values()];invoice.status="ready";invoice.preparedAt=new Date().toISOString();invoice.preparedBy=preparer;
-  invoice.transactions=[...(invoice.transactions||[]),{at:invoice.preparedAt,label:"Order Prepared - by "+preparer}];
-  try{await saveAndRefresh();showTab("ready");alert("All required items are prepared. Order "+invoice.number+" is Ready for Delivery.");}catch(error){console.error(error);}
+  const button=$("finishPrepareBtn");
+  const invoice=invoices.find(i=>i.number===preparingInvoiceNumber);if(!invoice||button.disabled||finishPreparationInProgress)return;
+  finishPreparationInProgress=true;const originalText=button.textContent;button.disabled=true;button.textContent="Saving…";
+  try{
+    await assertPreparationLock(preparingInvoiceNumber);
+    const preparer=$("preparedBy").value.trim();
+    if(!preparer){alert("Please enter the name or ID of the person who prepared this order.");$("preparedBy").focus();return;}
+    const merged=new Map((invoice.preparedItems||[]).map(item=>[String(item.sku).toLowerCase(),{...item}]));
+    prepareRows.filter(r=>r.confirmed).forEach(r=>{const key=String(r.item.sku).toLowerCase(),existing=merged.get(key);merged.set(key,{sku:r.item.sku,name:r.item.name,quantity:(existing?.quantity||0)+r.quantity});});
+    invoice.preparedItems=[...merged.values()];invoice.status="ready";invoice.preparedAt=new Date().toISOString();invoice.preparedBy=preparer;
+    invoice.transactions=[...(invoice.transactions||[]),{at:invoice.preparedAt,label:"Order Prepared - by "+preparer}];
+    await saveAndRefresh();showTab("ready");alert("All required items are prepared. Order "+invoice.number+" is Ready for Delivery.");
+  }catch(error){
+    console.error(error);
+    alert(error.message||"Could not prepare this order. Please try again.");
+    if(String(error.message||"").includes("Preparation lock"))showTab("pending");
+  }
+  finally{finishPreparationInProgress=false;button.textContent=originalText;updatePrepareCompletion();}
 });
 
 function releaseAllWorkflowLocks(){
