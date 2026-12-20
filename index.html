@@ -189,7 +189,6 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 #connectionGate button{cursor:pointer}
 #emergencyBanner{display:none!important}
 #emergencyBanner.active{display:flex!important}
-#designateEmergencyPcBtn{white-space:nowrap}
 @media(max-width:1250px){.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:760px){.app{padding:13px}.tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tab{min-height:60px;padding:12px;font-size:11px}header{padding:22px 18px}header:before{display:none}.card{padding:16px}.invoice-table{min-width:1000px}}
 
@@ -222,7 +221,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
     <div style="font-size:34px;margin-bottom:12px">↻</div>
     <h2 id="connectionGateTitle" style="font-size:22px;color:#fff;margin-bottom:10px">Connecting to Live Sync</h2>
     <p id="connectionGateMessage" style="color:#d5e6df;line-height:1.6;margin:0">Please wait while the shared Firebase database connection is verified. The application will open only after Live Sync is confirmed.</p>
-    <button id="enterEmergencyLocalBtn" class="danger-btn" type="button" style="display:none;margin:22px auto 0;padding:13px 18px">Enter Emergency Local Mode</button>
+    <button id="enterEmergencyLocalBtn" class="danger-btn" type="button" style="display:none;margin:22px auto 0;padding:13px 18px">Offline Mode (Local Host)</button>
     <div id="emergencyReturnActions" style="display:none;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px">
       <button id="exportEmergencyGateBtn" class="secondary-btn" type="button">Export Local Backup</button>
       <button id="returnLiveGateBtn" class="danger-btn" type="button">Return to Live Sync</button>
@@ -232,7 +231,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 </div>
 <div class="app">
 <div id="emergencyBanner" style="display:none;margin-bottom:16px;padding:13px 16px;border:1px solid #f2a6a6;border-radius:12px;background:#fff0f0;color:#9f2020;font-weight:800;display:none;align-items:center;gap:12px;flex-wrap:wrap">
-  <span id="emergencyBannerText" style="flex:1">EMERGENCY LOCAL MODE — NOT SYNCHRONIZED</span>
+  <span id="emergencyBannerText" style="flex:1">OFFLINE MODE — NOT SYNCHRONIZED</span>
   <button id="exportEmergencyBackupBtn" class="secondary-btn" type="button">Export Local Backup</button>
   <button id="returnLiveModeBtn" class="danger-btn" type="button">Return to Live Sync</button>
 </div>
@@ -241,7 +240,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
     <div class="brand-line"><div class="brand-mark">P</div><h1>Pharmacy Sales – Plan B</h1></div>
     <p class="subtitle">Backup invoice system · APG Master item database</p>
   </div>
-  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span id="cloudStatus" class="status" role="status" aria-live="polite">Connecting to shared database…</span><button id="designateEmergencyPcBtn" class="secondary-btn" type="button" style="font-size:11px;padding:8px 10px">Designate This PC</button><button id="openResetInvoices" class="danger-btn primary-btn header-reset-btn" type="button">Reset All Invoices</button></div>
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span id="cloudStatus" class="status" role="status" aria-live="polite">Connecting to shared database…</span><button id="openResetInvoices" class="danger-btn primary-btn header-reset-btn" type="button">Reset All Invoices</button></div>
 </header>
 
 <nav class="tabs" aria-label="Order workflow tabs">
@@ -511,8 +510,6 @@ const OFFERS_WORKBOOK_URL="./Monthly%20Offers.xlsx";
 const INVOICES_KEY="pharmacyPlanB_invoices_v1";
 const SERIAL_KEY="pharmacyPlanB_nextInvoiceSerial_v1";
 const EMERGENCY_MODE_KEY="pharmacyPlanB_emergencyLocalMode_v1";
-const EMERGENCY_DEVICE_KEY="pharmacyPlanB_emergencyDevice_v1";
-const EMERGENCY_DEVICE_ID_KEY="pharmacyPlanB_emergencyDeviceId_v1";
 const EMERGENCY_BACKUP_KEY="pharmacyPlanB_emergencyBackup_v1";
 const EMERGENCY_EXPORTED_KEY="pharmacyPlanB_emergencyExported_v1";
 const REFERRAL_BRANCHES=[
@@ -618,14 +615,6 @@ function renderAllInvoiceViews(){
   updateInvoiceCount();updateWorkflowCounts();renderInvoiceList();
   ["pending","partial","ready","under","completed","cancelled"].forEach(renderStatusList);
 }
-function isEmergencyDevice(){return localStorage.getItem(EMERGENCY_DEVICE_KEY)==="1";}
-function updateEmergencyDeviceButton(){
-  const button=$("designateEmergencyPcBtn");if(!button)return;
-  const enabled=isEmergencyDevice();
-  button.textContent=enabled?"Emergency PC Designated":"Designate This PC";
-  button.disabled=localEmergencyMode||!liveConnected||items.length===0;
-  button.title=enabled?"This browser is designated for one-PC emergency local access":"Designate this browser on the one PC reserved for emergency local access";
-}
 function showConnectionGate(message="Waiting for a confirmed connection to the shared database…"){
   if(localEmergencyMode)return;
   const gate=$("connectionGate");if(!gate)return;
@@ -635,20 +624,16 @@ function showConnectionGate(message="Waiting for a confirmed connection to the s
   $("enterEmergencyLocalBtn").style.display="none";
   $("emergencyReturnActions").style.display="none";
   $("connectionGateFoot").textContent="The application stays locked until Firebase Live Sync is confirmed.";
-  clearTimeout(connectionGateTimer);
-  connectionGateTimer=setTimeout(()=>{
+  if(!connectionGateTimer)connectionGateTimer=setTimeout(()=>{
     if(liveConnected||localEmergencyMode)return;
     $("connectionGateTitle").textContent="Live Sync Is Unavailable";
-    $("connectionGateMessage").textContent="The shared Firebase database has not connected. The normal application remains locked. If this is your designated emergency PC, you may manually enter local mode.";
-    if(isEmergencyDevice()){
-      $("enterEmergencyLocalBtn").style.display="inline-block";
-      $("connectionGateFoot").textContent="Emergency local changes stay on this browser and will NOT appear on other PCs.";
-    }else{
-      $("connectionGateFoot").textContent="Emergency Local Mode is not enabled on this browser. Use the designated PC or wait for Live Sync.";
-    }
-  },10000);
+    $("connectionGateMessage").textContent="The shared Firebase database has not connected after 30 seconds. You can enter Offline Mode on this PC and continue using its locally saved data. This PC will work independently until Live Sync returns.";
+    $("enterEmergencyLocalBtn").textContent="Offline Mode (Local Host)";
+    $("enterEmergencyLocalBtn").style.display="inline-block";
+    $("connectionGateFoot").textContent="Offline changes stay on this PC/browser only and will NOT appear on other PCs. Live Sync will keep reconnecting in the background.";
+  },30000);
 }
-function hideConnectionGate(){clearTimeout(connectionGateTimer);const gate=$("connectionGate");if(gate)gate.style.display="none";}
+function hideConnectionGate(){clearTimeout(connectionGateTimer);connectionGateTimer=null;const gate=$("connectionGate");if(gate)gate.style.display="none";}
 function showEmergencyReturnGate(){
   const gate=$("connectionGate");if(!gate)return;
   gate.style.display="flex";
@@ -662,12 +647,11 @@ function updateEmergencyBanner(){
   const banner=$("emergencyBanner");if(!banner)return;
   banner.classList.toggle("active",localEmergencyMode);
   if(localEmergencyMode){
-    $("emergencyBannerText").textContent=liveConnected?"EMERGENCY LOCAL MODE — LOCAL CHANGES NOT SYNCHRONIZED · FIREBASE IS AVAILABLE":"EMERGENCY LOCAL MODE — NOT SYNCHRONIZED · THIS PC ONLY";
+    $("emergencyBannerText").textContent=liveConnected?"OFFLINE MODE — LOCAL CHANGES NOT SYNCHRONIZED · FIREBASE IS AVAILABLE":"OFFLINE MODE — NOT SYNCHRONIZED · THIS PC ONLY";
     $("returnLiveModeBtn").disabled=!liveConnected;
     $("returnLiveModeBtn").title=liveConnected?"Return to shared Live Sync after exporting your local backup":"Wait until Firebase is available before returning to Live Sync";
     if(liveConnected)showEmergencyReturnGate();else hideConnectionGate();
   }
-  updateEmergencyDeviceButton();
 }
 function saveLocalEmergencyData(){
   localStorage.setItem(INVOICES_KEY,JSON.stringify(invoices));
@@ -676,43 +660,17 @@ function saveLocalEmergencyData(){
   updateEmergencyBanner();
 }
 function activateEmergencyLocalMode(){
-  if(!isEmergencyDevice()||liveConnected)return;
+  if(liveConnected)return;
   try{
     localStorage.setItem(INVOICES_KEY,JSON.stringify(invoices));
     localStorage.removeItem(EMERGENCY_EXPORTED_KEY);
     localStorage.setItem(EMERGENCY_MODE_KEY,"1");
     localEmergencyMode=true;cloudReady=false;
     hideConnectionGate();
-    setCloudStatus("⚠ Emergency Local Mode — not synchronized",true);
+    setCloudStatus("⚠ Offline Mode — not synchronized",true);
     updateEmergencyBanner();
     renderAllInvoiceViews();
   }catch(error){alert("Could not activate Emergency Local Mode: "+(error.message||error));}
-}
-async function designateThisEmergencyPc(){
-  if(!liveConnected||localEmergencyMode){alert("This PC can only be designated while Live Sync is connected and normal mode is active.");return;}
-  const existing=localStorage.getItem(EMERGENCY_DEVICE_KEY)==="1";
-  if(existing){
-    if(!confirm("Remove this PC's emergency designation? Another PC can then be designated."))return;
-    try{
-      const deviceId=localStorage.getItem(EMERGENCY_DEVICE_ID_KEY)||"";
-      await cloudDb.runTransaction(async transaction=>{const snap=await transaction.get(cloudMetaRef);const data=snap.exists?snap.data()||{}:{};if(data.emergencyLocalDeviceId===deviceId)transaction.set(cloudMetaRef,{emergencyLocalDeviceId:firebase.firestore.FieldValue.delete(),emergencyLocalDeviceLabel:firebase.firestore.FieldValue.delete(),emergencyLocalDeviceRegisteredAt:firebase.firestore.FieldValue.delete()},{merge:true});});
-      localStorage.removeItem(EMERGENCY_DEVICE_KEY);localStorage.removeItem(EMERGENCY_DEVICE_ID_KEY);updateEmergencyDeviceButton();alert("Emergency PC designation removed.");
-    }catch(error){alert("Could not remove the emergency PC designation: "+(error.message||error));}
-    return;
-  }
-  if(!confirm("Register this browser as the ONE emergency local PC for the whole system? Other PCs will be prevented from registering while this designation exists."))return;
-  try{
-    let deviceId=localStorage.getItem(EMERGENCY_DEVICE_ID_KEY);
-    if(!deviceId){deviceId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():("emergency-device-"+Date.now()+"-"+Math.random().toString(36).slice(2));localStorage.setItem(EMERGENCY_DEVICE_ID_KEY,deviceId);}
-    await cloudDb.runTransaction(async transaction=>{
-      const snap=await transaction.get(cloudMetaRef),data=snap.exists?snap.data()||{}:{};
-      const registered=String(data.emergencyLocalDeviceId||"");
-      if(registered&&registered!==deviceId)throw new Error("Another PC is already designated as the emergency local device. Remove its designation first.");
-      transaction.set(cloudMetaRef,{emergencyLocalDeviceId:deviceId,emergencyLocalDeviceLabel:"Designated Emergency PC",emergencyLocalDeviceRegisteredAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
-    });
-    localStorage.setItem(EMERGENCY_DEVICE_KEY,"1");updateEmergencyDeviceButton();
-    alert("This PC is now the single designated Emergency Local PC. Its designation is registered in the shared Firebase database and stored in this browser profile.");
-  }catch(error){localStorage.removeItem(EMERGENCY_DEVICE_ID_KEY);alert(error.message||"Could not designate this PC.");}
 }
 function exportEmergencyBackup(){
   const payload={exportedAt:new Date().toISOString(),mode:"EMERGENCY_LOCAL_NOT_SYNCHRONIZED",invoices};
@@ -735,7 +693,7 @@ function closeWorkForConnectionLoss(){
   try{showTab("invoices");}catch(e){}
 }
 function markLiveDisconnected(message){
-  if(localEmergencyMode){liveConnected=false;updateEmergencyBanner();setCloudStatus("⚠ Emergency Local Mode — not synchronized",true);scheduleCloudRetry();return;}
+  if(localEmergencyMode){liveConnected=false;updateEmergencyBanner();setCloudStatus("⚠ Offline Mode — not synchronized",true);scheduleCloudRetry();return;}
   const wasConnected=liveConnected||cloudReady;
   liveConnected=false;cloudReady=false;
   if(wasConnected)closeWorkForConnectionLoss();
@@ -751,7 +709,7 @@ async function startCloudSync(){
   if(cloudConnectPromise)return cloudConnectPromise;
   cloudConnectPromise=(async()=>{
     if(typeof firebase==="undefined"||!cloudDb||!cloudAuth){markLiveDisconnected("Firebase library is unavailable. The application is locked until the Firebase connection can be restored.");return;}
-    setCloudStatus(localEmergencyMode?"Emergency Local Mode — checking Firebase…":"Connecting to shared database…");
+    setCloudStatus(localEmergencyMode?"Offline Mode — checking Firebase…":"Connecting to shared database…");
     try{
       await cloudAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
       if(!cloudAuth.currentUser)await cloudAuth.signInAnonymously();
@@ -777,7 +735,7 @@ async function startCloudSync(){
         invoices=[...merged.values()].map(invoice=>({...invoice,status:invoice.status||"pending",driverName:invoice.driverName||"",salesman:invoice.salesman||"",preparedItems:Array.isArray(invoice.preparedItems)?invoice.preparedItems:[]})).sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
         lastCloudInvoices=incoming;
         try{localStorage.setItem(INVOICES_KEY,JSON.stringify(invoices));}catch(e){console.warn("Could not refresh local invoice cache",e);}
-        setCloudStatus("● Live sync connected");hideConnectionGate();renderAllInvoiceViews();updateEmergencyDeviceButton();
+        setCloudStatus("● Live sync connected");hideConnectionGate();renderAllInvoiceViews();
       },error=>{console.error("Firestore listener error:",error);markLiveDisconnected("Firebase reported a connection problem. The application is locked while it reconnects.");});
       if(!liveHeartbeatTimer){
         liveHeartbeatTimer=setInterval(async()=>{
@@ -796,13 +754,12 @@ async function startCloudSync(){
 window.addEventListener("offline",()=>markLiveDisconnected("Internet connection lost. The application is locked until Live Sync returns."));
 window.addEventListener("online",()=>{if(!localEmergencyMode)showConnectionGate("Internet is available again. Reconnecting to the shared Firebase database…");startCloudSync();});
 $("enterEmergencyLocalBtn").addEventListener("click",activateEmergencyLocalMode);
-$("designateEmergencyPcBtn").addEventListener("click",designateThisEmergencyPc);
 $("exportEmergencyBackupBtn").addEventListener("click",exportEmergencyBackup);
 $("returnLiveModeBtn").addEventListener("click",returnToLiveMode);
 $("exportEmergencyGateBtn").addEventListener("click",exportEmergencyBackup);
 $("returnLiveGateBtn").addEventListener("click",returnToLiveMode);
-if(localEmergencyMode){hideConnectionGate();setCloudStatus("⚠ Emergency Local Mode — not synchronized",true);updateEmergencyBanner();}
-else{showConnectionGate();updateEmergencyDeviceButton();}
+if(localEmergencyMode){hideConnectionGate();setCloudStatus("⚠ Offline Mode — not synchronized",true);updateEmergencyBanner();}
+else{showConnectionGate();}
 const pendingCloudIds=new Set();
 function saveInvoices(){
   if(localEmergencyMode){try{saveLocalEmergencyData();return Promise.resolve(true);}catch(error){return Promise.reject(error);}}
@@ -886,7 +843,7 @@ async function loadDatabase(){
     if(!Array.isArray(data))throw new Error("JSON root must be an array.");
     items=data.map(normalizeItem).filter(item=>item.sku||item.name);
     if(!status.textContent.includes("offline cache"))status.textContent=`Database ready · ${items.length.toLocaleString()} items`;
-    status.classList.remove("error");updateTotal();updateEmergencyDeviceButton();
+    status.classList.remove("error");updateTotal();
   }catch(error){
     console.error(error);status.textContent="APG Master unavailable. This PC has no cached copy.";status.classList.add("error");$("createInvoiceBtn").disabled=true;
   }
