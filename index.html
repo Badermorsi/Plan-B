@@ -1340,15 +1340,21 @@ function offerRuleForLine(line){
   const offer=getActiveOffer(line);
   if(!offer)return null;
   const raw=String(offerValueForChannel(offer,$("channelSource")?.value||"")).trim();
+  const dateKey=value=>{const d=parseOfferDate(value);return d?`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`:"";};
+  const grouped=getOfferRemarkMode(offer)==="group";
+  const family=getOfferFamilyKey(line.item.name);
+  // "1 + 2nd half price" means the first unit is full price and the
+  // second unit is 50% off. It is NOT a 25% discount on each unit.
+  if(/1\s*\+\s*2(?:nd)?\s*half(?:\s*price)?/i.test(raw)){
+    const offerKey=`second-half-price|${dateKey(offer.activeFrom)}|${dateKey(offer.activeTo)}`;
+    return {offer,buy:1,free:0,halfPrice:true,grouped,key:grouped?`group|${family}|${offerKey}`:`single|${String(line.item.sku).trim().toLowerCase()}|${offerKey}`};
+  }
   const match=raw.match(/(\d+)\s*\+\s*(\d+)/);
   if(!match)return null;
   const buy=Number(match[1]),free=Number(match[2]);
   if(!(buy>0&&free>0))return null;
-  const dateKey=value=>{const d=parseOfferDate(value);return d?`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`:"";};
-  const grouped=getOfferRemarkMode(offer)==="group";
   const offerKey=`${match[1]}+${match[2]}|${dateKey(offer.activeFrom)}|${dateKey(offer.activeTo)}`;
-  const family=getOfferFamilyKey(line.item.name);
-  return {offer,buy,free,grouped,key:grouped?`group|${family}|${offerKey}`:`single|${String(line.item.sku).trim().toLowerCase()}|${offerKey}`};
+  return {offer,buy,free,halfPrice:false,grouped,key:grouped?`group|${family}|${offerKey}`:`single|${String(line.item.sku).trim().toLowerCase()}|${offerKey}`};
 }
 function getOfferFreeQuantityForLine(line){
   if(!line||!line.item)return 0;
@@ -1383,8 +1389,16 @@ function getOfferAdjustedQuantity(line,quantity){
 function getLinePriceVat(line,quantity){
   if(!line||!line.item)return 0;
   if(line.manualPriceVatTotal!==null&&line.manualPriceVatTotal!==undefined&&Number.isFinite(Number(line.manualPriceVatTotal)))return Math.max(0,Number(line.manualPriceVatTotal));
-  const adjusted=getOfferAdjustedQuantity(line,quantity);
-  let total=(Number(line.item.priceVat)||0)*adjusted/getLineDivisor(line);
+  const rule=offerRuleForLine(line);
+  let total;
+  if(rule?.halfPrice){
+    const q=Math.max(0,Number(quantity)||0);
+    const halfPriceUnits=Math.floor(q/2);
+    total=(Number(line.item.priceVat)||0)*(q-halfPriceUnits*0.5)/getLineDivisor(line);
+  }else{
+    const adjusted=getOfferAdjustedQuantity(line,quantity);
+    total=(Number(line.item.priceVat)||0)*adjusted/getLineDivisor(line);
+  }
   const manualDiscount=Math.max(0,Math.min(100,Number(line.discountPercent)||0));
   total*=1-manualDiscount/100;
   return total;
@@ -1405,7 +1419,7 @@ function getLinePriceBreakdown(line,quantity){
   const vat=Math.max(0,listedVatInclusive-retail);
   const discount=Math.max(0,listedVatInclusive-total);
   const rule=offerRuleForLine(line);
-  const label=rule?`${rule.buy}+${rule.free} offer`:"";
+  const label=rule?(rule.halfPrice?"2nd half price":`${rule.buy}+${rule.free} offer`):"";
   return {retail,vat,discount,total,discountPercent:discount>0?(Number(line.discountPercent)||0):0,discountLabel:label};
 }
 function renderLinePriceBreakdown(line,quantity,index){
