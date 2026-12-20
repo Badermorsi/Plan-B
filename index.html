@@ -1545,22 +1545,22 @@ function showWorkflowBusy(message){
 }
 function hideWorkflowBusy(){if(workflowBusyIndicator)workflowBusyIndicator.style.display="none";}
 async function runWorkflowAction(button,key,message,action){
+  // Keep the action visually silent: no "Checking lock" or "Opening" banner.
+  // The button is still disabled during the atomic Firestore lock request so
+  // repeated clicks cannot start duplicate Edit/Preparation attempts.
   if(workflowActionInFlight.has(key))return;
   workflowActionInFlight.add(key);
-  const originalTitle=button?.title||"";
-  if(button){button.disabled=true;button.setAttribute("aria-busy","true");button.title=message;}
-  showWorkflowBusy(message);
+  if(button){button.disabled=true;button.setAttribute("aria-busy","true");}
   try{return await action();}
   finally{
     workflowActionInFlight.delete(key);
-    if(button&&button.isConnected){button.disabled=false;button.removeAttribute("aria-busy");button.title=originalTitle;}
-    if(!workflowActionInFlight.size)hideWorkflowBusy();
+    if(button&&button.isConnected){button.disabled=false;button.removeAttribute("aria-busy");}
   }
 }
 function bindWorkflowActions(tbody){
   tbody.querySelectorAll("[data-invoice]").forEach(b=>b.addEventListener("click",()=>openInvoice(b.dataset.invoice)));
-  tbody.querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",()=>runWorkflowAction(b,"edit:"+b.dataset.edit,"Checking invoice lock…",()=>editInvoice(b.dataset.edit))));
-  tbody.querySelectorAll("[data-prepare]").forEach(b=>b.addEventListener("click",()=>runWorkflowAction(b,"prepare:"+b.dataset.prepare,"Checking preparation lock…",()=>startPrepare(b.dataset.prepare))));
+  tbody.querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",()=>runWorkflowAction(b,"edit:"+b.dataset.edit,"Opening invoice…",()=>editInvoice(b.dataset.edit))));
+  tbody.querySelectorAll("[data-prepare]").forEach(b=>b.addEventListener("click",()=>runWorkflowAction(b,"prepare:"+b.dataset.prepare,"Opening preparation…",()=>startPrepare(b.dataset.prepare))));
   tbody.querySelectorAll("[data-order-text]").forEach(b=>b.addEventListener("click",()=>showOrderText(b.dataset.orderText)));
   tbody.querySelectorAll("[data-complete]").forEach(b=>b.addEventListener("click",()=>startComplete(b.dataset.complete)));
   tbody.querySelectorAll("[data-cancel]").forEach(b=>b.addEventListener("click",()=>cancelInvoice(b.dataset.cancel)));
