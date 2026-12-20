@@ -223,8 +223,9 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
     <p id="connectionGateMessage" style="color:#d5e6df;line-height:1.6;margin:0">Please wait while the shared Firebase database connection is verified. The application will open only after Live Sync is confirmed.</p>
     <button id="enterEmergencyLocalBtn" class="danger-btn" type="button" style="display:none;margin:22px auto 0;padding:13px 18px">Offline Mode (Local Host)</button>
     <div id="emergencyReturnActions" style="display:none;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px">
-      <button id="exportEmergencyGateBtn" class="secondary-btn" type="button">Export Local Backup</button>
-      <button id="returnLiveGateBtn" class="danger-btn" type="button">Return to Live Sync</button>
+      <button id="exportEmergencyGateBtn" class="secondary-btn" type="button">Export Offline Data</button>
+      <button id="takeOfflineDataLiveBtn" class="primary-btn" type="button">Take This Offline Data Live</button>
+      <button id="goLiveWithoutDataBtn" class="danger-btn" type="button">Go Live (Without Any Data)</button>
     </div>
     <p id="connectionGateFoot" style="font-size:12px;color:#b9cec5;margin:14px 0 0">Checking the shared database…</p>
   </div>
@@ -232,8 +233,8 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 <div class="app">
 <div id="emergencyBanner" style="display:none;margin-bottom:16px;padding:13px 16px;border:1px solid #f2a6a6;border-radius:12px;background:#fff0f0;color:#9f2020;font-weight:800;display:none;align-items:center;gap:12px;flex-wrap:wrap">
   <span id="emergencyBannerText" style="flex:1">OFFLINE MODE — NOT SYNCHRONIZED</span>
-  <button id="exportEmergencyBackupBtn" class="secondary-btn" type="button">Export Local Backup</button>
-  <button id="returnLiveModeBtn" class="danger-btn" type="button">Return to Live Sync</button>
+  <button id="exportEmergencyBackupBtn" class="secondary-btn" type="button">Export Offline Data</button>
+  <button id="returnLiveModeBtn" class="danger-btn" type="button">Connection Options</button>
 </div>
 <header>
   <div>
@@ -323,6 +324,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
     <input id="invoicesDashboardSearch" type="search" placeholder="Search invoice no." aria-label="Search Invoice List">
     <button class="primary-btn dashboard-search-btn" type="button" data-search-stage="invoices">Search</button>
     <button class="secondary-btn dashboard-clear-btn" type="button" data-clear-stage="invoices">Clear Filter</button>
+    <button id="exportInvoiceListBtn" class="primary-btn" type="button" style="margin-left:auto">Export Data</button>
   </div>
   <div class="table-wrap"><table class="invoice-table"><thead><tr>
     <th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Customer Name</th><th>Customer Number</th><th>Channel Source</th><th>Customer Reference</th><th>Area Name</th><th>Items</th><th>Total Amount</th><th>Status</th><th>Driver</th><th class="action-heading">Actions</th>
@@ -512,6 +514,8 @@ const SERIAL_KEY="pharmacyPlanB_nextInvoiceSerial_v1";
 const EMERGENCY_MODE_KEY="pharmacyPlanB_emergencyLocalMode_v1";
 const EMERGENCY_BACKUP_KEY="pharmacyPlanB_emergencyBackup_v1";
 const EMERGENCY_EXPORTED_KEY="pharmacyPlanB_emergencyExported_v1";
+const EMERGENCY_BASELINE_KEY="pharmacyPlanB_emergencyBaseline_v1";
+const LOCAL_DEVICE_KEY="pharmacyPlanB_localDeviceId_v1";
 const REFERRAL_BRANCHES=[
 ["ALC","16-03-027"],["Al Ain Main","16-03-022"],["Al Dhaher","16-03-023"],["Ain Mall","16-03-026"],["Arabian","16-03-029"],["Asharej","16-03-030"],["Bateen 1","16-03-031"],["Bateen 2","16-03-091"],["Bawadi","16-03-032"],["City Center","16-03-034"],["COOP","16-03-035"],["Elegance","16-03-039"],["Falaj Hazza 1","16-03-041"],["Falaj Hazza 2","16-03-083"],["Farabi","16-03-092"],["Foah","16-03-042"],["Grand","16-03-043"],["HBZ","16-03-044"],["Heart","16-03-046"],["Jimi Mall","16-03-047"],["Jimi Square","16-03-048"],["Khaldiya","16-03-049"],["Makani","16-03-051"],["Mnaizlah","16-03-053"],["Modern","16-03-084"],["National","16-03-056"],["New Al Ain","16-03-057"],["Noud","16-03-025"],["Oasis","16-03-058"],["Rawdah","16-03-061"],["Salamat","16-03-065"],["Sama","16-03-066"],["Shabahat","16-03-067"],["Sofitel","16-03-069"],["Um Ghafa","16-03-054"],["Watah","16-03-082"],["Yahar 1","16-03-074"],["Yahar 2","16-03-073"],["Zakher 1","16-03-076"],["Zakher 2","16-03-090"]
 ];
@@ -599,6 +603,7 @@ let cloudReady=false;
 let liveConnected=false;
 let localEmergencyMode=localStorage.getItem(EMERGENCY_MODE_KEY)==="1";
 let lastCloudInvoices=new Map();
+let latestLiveInvoices=new Map();
 let cloudUnsubscribe=null;
 let cloudWriteQueue=Promise.resolve();
 let cloudConnectPromise=null;
@@ -638,10 +643,10 @@ function showEmergencyReturnGate(){
   const gate=$("connectionGate");if(!gate)return;
   gate.style.display="flex";
   $("connectionGateTitle").textContent="Firebase Live Sync Has Returned";
-  $("connectionGateMessage").textContent="Your local emergency work is still separate from the shared database. The application is paused to prevent further unsynchronized changes. Export the local backup, then return to Live Sync. The backup must be reconciled separately; it will not be uploaded automatically.";
+  $("connectionGateMessage").textContent="Choose what to do with this PC’s offline invoices before returning to shared Live Sync.";
   $("enterEmergencyLocalBtn").style.display="none";
   $("emergencyReturnActions").style.display="flex";
-  $("connectionGateFoot").textContent="Do not continue working in local mode while other PCs are using the shared database.";
+  $("connectionGateFoot").textContent="Your offline data will remain unchanged until you choose an option. Other PCs continue using the shared database.";
 }
 function updateEmergencyBanner(){
   const banner=$("emergencyBanner");if(!banner)return;
@@ -649,7 +654,7 @@ function updateEmergencyBanner(){
   if(localEmergencyMode){
     $("emergencyBannerText").textContent=liveConnected?"OFFLINE MODE — LOCAL CHANGES NOT SYNCHRONIZED · FIREBASE IS AVAILABLE":"OFFLINE MODE — NOT SYNCHRONIZED · THIS PC ONLY";
     $("returnLiveModeBtn").disabled=!liveConnected;
-    $("returnLiveModeBtn").title=liveConnected?"Return to shared Live Sync after exporting your local backup":"Wait until Firebase is available before returning to Live Sync";
+    $("returnLiveModeBtn").title=liveConnected?"Open the Live Sync recovery choices":"Wait until Firebase is available before opening the recovery choices";
     if(liveConnected)showEmergencyReturnGate();else hideConnectionGate();
   }
 }
@@ -663,6 +668,8 @@ function activateEmergencyLocalMode(){
   if(liveConnected)return;
   try{
     localStorage.setItem(INVOICES_KEY,JSON.stringify(invoices));
+    const baseline=lastCloudInvoices.size?[...lastCloudInvoices.values()]:invoices;
+    localStorage.setItem(EMERGENCY_BASELINE_KEY,JSON.stringify(baseline));
     localStorage.removeItem(EMERGENCY_EXPORTED_KEY);
     localStorage.setItem(EMERGENCY_MODE_KEY,"1");
     localEmergencyMode=true;cloudReady=false;
@@ -672,20 +679,109 @@ function activateEmergencyLocalMode(){
     renderAllInvoiceViews();
   }catch(error){alert("Could not activate Emergency Local Mode: "+(error.message||error));}
 }
+function invoiceExportRows(source){
+  const headers=["Date","Time","Invoice no.","Salesman","Customer Name","Customer Number","Channel source","Customer reference","Area Name","Total Amount","Driver Name","Order Status"];
+  const rows=(source||[]).map(invoice=>{
+    const dt=new Date(invoice.createdAt||invoice.date||"");
+    const valid=!Number.isNaN(dt.getTime());
+    const date=valid?[String(dt.getDate()).padStart(2,"0"),String(dt.getMonth()+1).padStart(2,"0"),dt.getFullYear()].join("/"):String(invoice.date||"");
+    const time=valid?dt.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}):String(invoice.time||"");
+    return [date,time,invoice.number||"",invoice.salesman||"",invoice.customerName||"",invoice.customerNumber||"",invoice.channelSource||"",invoice.customerReference||"",invoice.areaName||"",Number(invoice.total||0),invoice.driverName||"",statusLabel(invoice.status||"pending")];
+  });
+  return {headers,rows};
+}
+function exportInvoicesToExcel(source,filename){
+  const {headers,rows}=invoiceExportRows(source);
+  if(typeof XLSX!=="undefined"&&XLSX.utils&&XLSX.writeFile){
+    const sheet=XLSX.utils.aoa_to_sheet([headers,...rows]);
+    sheet["!cols"]=[{wch:13},{wch:12},{wch:20},{wch:22},{wch:26},{wch:18},{wch:20},{wch:24},{wch:20},{wch:16},{wch:22},{wch:22}];
+    const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"Invoice Data");
+    XLSX.writeFile(book,filename.replace(/\.xls$/i,".xlsx"));
+  }else{
+    const table="<table><thead><tr>"+headers.map(h=>"<th>"+escapeHtml(h)+"</th>").join("")+"</tr></thead><tbody>"+rows.map(row=>"<tr>"+row.map(v=>"<td>"+escapeHtml(v)+"</td>").join("")+"</tr>").join("")+"</tbody></table>";
+    const blob=new Blob(["<html><head><meta charset='UTF-8'></head><body>"+table+"</body></html>"],{type:"application/vnd.ms-excel;charset=utf-8"});
+    const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename.replace(/\.xlsx$/i,".xls");document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+}
 function exportEmergencyBackup(){
-  const payload={exportedAt:new Date().toISOString(),mode:"EMERGENCY_LOCAL_NOT_SYNCHRONIZED",invoices};
-  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
-  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="Pharmacy-Plan-B-Emergency-Backup-"+new Date().toISOString().replace(/[:.]/g,"-")+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
-  localStorage.setItem(EMERGENCY_BACKUP_KEY,JSON.stringify(payload));
-  localStorage.setItem(EMERGENCY_EXPORTED_KEY,"1");
+  exportInvoicesToExcel(invoices,"Pharmacy-Plan-B-Offline-Data-"+new Date().toISOString().replace(/[:.]/g,"-")+".xlsx");
+  try{localStorage.setItem(EMERGENCY_BACKUP_KEY,JSON.stringify({exportedAt:new Date().toISOString(),mode:"EMERGENCY_LOCAL_NOT_SYNCHRONIZED",invoices}));localStorage.setItem(EMERGENCY_EXPORTED_KEY,"1");}catch(error){console.warn("Could not store offline export marker:",error);}
 }
-function returnToLiveMode(){
-  if(!liveConnected){alert("Firebase is not connected yet. Keep using Emergency Local Mode until Live Sync is restored.");return;}
-  if(localStorage.getItem(EMERGENCY_EXPORTED_KEY)!=="1"){alert("Please export the latest Emergency Local Backup first. Then you can safely return to Live Sync.");return;}
-  if(!confirm("Your emergency local changes have NOT been uploaded to Firebase. A backup will be saved in this browser, then the app will reload using the shared database. You must reconcile the backup separately. Continue?"))return;
-  try{localStorage.setItem(EMERGENCY_BACKUP_KEY,JSON.stringify({exportedAt:new Date().toISOString(),mode:"EMERGENCY_LOCAL_NOT_SYNCHRONIZED",invoices}));localStorage.removeItem(EMERGENCY_MODE_KEY);location.reload();}
-  catch(error){alert("Could not save the emergency backup: "+(error.message||error));}
+function normalizeInvoiceForCompare(invoice){
+  if(!invoice)return null;
+  const copy=JSON.parse(JSON.stringify(invoice));
+  ["editLockOwner","editLockLabel","editLockUntil","editLockUpdatedAt","preparationLockOwner","preparationLockLabel","preparationLockUntil","preparationLockUpdatedAt"].forEach(key=>delete copy[key]);
+  return copy;
 }
+async function takeOfflineDataLive(){
+  if(!liveConnected){alert("Firebase is not connected yet. Your offline data is safe on this PC. Please wait for Live Sync to return.");return;}
+  const button=$("takeOfflineDataLiveBtn");button.disabled=true;button.textContent="Synchronizing…";
+  try{
+    const serverSnapshot=await invoiceCollection.get({source:"server"});
+    const remote=new Map();serverSnapshot.forEach(doc=>remote.set(doc.id,doc.data()));
+    const baselineArray=JSON.parse(localStorage.getItem(EMERGENCY_BASELINE_KEY)||"[]");
+    const baseline=new Map((Array.isArray(baselineArray)?baselineArray:[]).map(inv=>[invoiceDocId(inv),normalizeInvoiceForCompare(inv)]));
+    const local=new Map(invoices.map(inv=>[invoiceDocId(inv),inv]));
+    const writes=[];const conflicts=[];
+    for(const [id,localInvoice] of local){
+      const base=baseline.get(id)||null;
+      const localNorm=normalizeInvoiceForCompare(localInvoice);
+      const localChanged=!base||JSON.stringify(localNorm)!==JSON.stringify(base);
+      if(!localChanged)continue;
+      const remoteInvoice=remote.get(id)||null;
+      const remoteNorm=normalizeInvoiceForCompare(remoteInvoice);
+      const remoteChanged=base?(!remoteNorm||JSON.stringify(remoteNorm)!==JSON.stringify(base)):!!remoteNorm;
+      if(remoteChanged&&JSON.stringify(remoteNorm)!==JSON.stringify(localNorm)){conflicts.push(localInvoice.number||id);continue;}
+      writes.push([id,localInvoice]);
+    }
+    if(conflicts.length){
+      const preview=conflicts.slice(0,12).join(", ");
+      alert("Some invoices were changed both offline and on another PC. To prevent overwriting newer shared work, these conflicting invoices were not synchronized.\n\nConflicting invoices: "+preview+(conflicts.length>12?" … and "+(conflicts.length-12)+" more":"")+"\n\nExport the offline data and resolve these invoices before trying again.");
+      return;
+    }
+    for(const [id,invoice] of writes){
+      const ref=invoiceCollection.doc(id);
+      await cloudDb.runTransaction(async transaction=>{
+        const snap=await transaction.get(ref);
+        const currentData=snap.exists?(snap.data()||{}):null;
+        const now=Date.now();
+        if(currentData&&((Number(currentData.editLockUntil||0)>now&&currentData.editLockOwner)||(Number(currentData.preparationLockUntil||0)>now&&currentData.preparationLockOwner))){
+          const lockError=new Error("Invoice "+(invoice.number||id)+" is currently locked by another PC. Wait until that invoice is free, then retry synchronization.");
+          lockError.code="offline-sync-locked";throw lockError;
+        }
+        const current=currentData?normalizeInvoiceForCompare(currentData):null;
+        const base=baseline.get(id)||null;
+        const localNorm=normalizeInvoiceForCompare(invoice);
+        const remoteChanged=base?(!current||JSON.stringify(current)!==JSON.stringify(base)):!!current;
+        if(remoteChanged&&JSON.stringify(current)!==JSON.stringify(localNorm)){
+          const conflictError=new Error("Invoice "+(invoice.number||id)+" was changed on another PC during synchronization. No newer shared data was overwritten.");
+          conflictError.code="offline-sync-conflict";throw conflictError;
+        }
+        const value=JSON.parse(JSON.stringify(invoice));
+        ["editLockOwner","editLockLabel","editLockUntil","editLockUpdatedAt","preparationLockOwner","preparationLockLabel","preparationLockUntil","preparationLockUpdatedAt"].forEach(key=>delete value[key]);
+        transaction.set(ref,value,{merge:true});
+      });
+    }
+    const refreshed=await invoiceCollection.get({source:"server"});
+    const latest=[];refreshed.forEach(doc=>latest.push(doc.data()));
+    localStorage.setItem(INVOICES_KEY,JSON.stringify(latest));
+    localStorage.removeItem(EMERGENCY_MODE_KEY);localStorage.removeItem(EMERGENCY_BASELINE_KEY);localStorage.removeItem(EMERGENCY_BACKUP_KEY);localStorage.removeItem(EMERGENCY_EXPORTED_KEY);localStorage.removeItem(SERIAL_KEY);
+    alert("Offline data synchronized successfully. The shared invoice list is now updated for all connected PCs.");
+    location.reload();
+  }catch(error){
+    console.error("Offline-to-live synchronization failed:",error);
+    alert("Could not complete synchronization. Your offline data remains saved on this PC. Some non-conflicting invoices may already have synchronized, so you can safely retry after resolving any conflict.\n\n"+(error.message||error));
+  }finally{button.disabled=false;button.textContent="Take This Offline Data Live";}
+}
+function goLiveWithoutOfflineData(){
+  const confirmed=confirm("WARNING: This will permanently delete ALL offline invoices and offline changes saved on THIS PC/browser. They will not be uploaded to Firebase. Shared invoices already in Firebase will remain unchanged.\n\nAre you sure you want to delete the offline data and go live without it?");
+  if(!confirmed)return;
+  try{
+    localStorage.removeItem(EMERGENCY_MODE_KEY);localStorage.removeItem(EMERGENCY_BASELINE_KEY);localStorage.removeItem(EMERGENCY_BACKUP_KEY);localStorage.removeItem(EMERGENCY_EXPORTED_KEY);localStorage.removeItem(INVOICES_KEY);localStorage.removeItem(SERIAL_KEY);
+    location.reload();
+  }catch(error){alert("Could not clear offline data: "+(error.message||error));}
+}
+function openEmergencyChoices(){if(localEmergencyMode&&liveConnected)showEmergencyReturnGate();}
 function closeWorkForConnectionLoss(){
   clearInterval(editHeartbeat);editHeartbeat=null;clearInterval(preparationHeartbeat);preparationHeartbeat=null;
   if(editingInvoiceNumber){editingInvoiceNumber=null;editingInvoiceOriginal=null;editLockInvoiceNumber=null;try{resetInvoiceForm();}catch(e){}}
@@ -726,15 +822,16 @@ async function startCloudSync(){
       cloudUnsubscribe=invoiceCollection.onSnapshot({includeMetadataChanges:true},snapshot=>{
         if(snapshot.metadata&&snapshot.metadata.fromCache){if(!liveConnected&&!localEmergencyMode)setCloudStatus("Connecting to shared database…");return;}
         liveConnected=true;
-        if(localEmergencyMode){cloudReady=false;setCloudStatus("Firebase available — local changes remain separate",true);updateEmergencyBanner();return;}
+        if(localEmergencyMode){latestLiveInvoices=new Map(incoming);cloudReady=false;setCloudStatus("Firebase available — choose how to handle offline data",true);updateEmergencyBanner();return;}
         cloudReady=true;
         const incoming=new Map();snapshot.forEach(doc=>incoming.set(doc.id,doc.data()));
+        latestLiveInvoices=new Map(incoming);
         const merged=new Map(incoming);
         const pendingLocal=new Map(invoices.map(invoice=>[invoiceDocId(invoice),invoice]));
         pendingCloudIds.forEach(id=>{if(pendingLocal.has(id))merged.set(id,pendingLocal.get(id));else merged.delete(id);});
         invoices=[...merged.values()].map(invoice=>({...invoice,status:invoice.status||"pending",driverName:invoice.driverName||"",salesman:invoice.salesman||"",preparedItems:Array.isArray(invoice.preparedItems)?invoice.preparedItems:[]})).sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
         lastCloudInvoices=incoming;
-        try{localStorage.setItem(INVOICES_KEY,JSON.stringify(invoices));}catch(e){console.warn("Could not refresh local invoice cache",e);}
+        try{localStorage.setItem(INVOICES_KEY,JSON.stringify(invoices));localStorage.setItem(EMERGENCY_BASELINE_KEY,JSON.stringify([...incoming.values()]));}catch(e){console.warn("Could not refresh local invoice cache",e);}
         setCloudStatus("● Live sync connected");hideConnectionGate();renderAllInvoiceViews();
       },error=>{console.error("Firestore listener error:",error);markLiveDisconnected("Firebase reported a connection problem. The application is locked while it reconnects.");});
       if(!liveHeartbeatTimer){
@@ -755,9 +852,11 @@ window.addEventListener("offline",()=>markLiveDisconnected("Internet connection 
 window.addEventListener("online",()=>{if(!localEmergencyMode)showConnectionGate("Internet is available again. Reconnecting to the shared Firebase database…");startCloudSync();});
 $("enterEmergencyLocalBtn").addEventListener("click",activateEmergencyLocalMode);
 $("exportEmergencyBackupBtn").addEventListener("click",exportEmergencyBackup);
-$("returnLiveModeBtn").addEventListener("click",returnToLiveMode);
+$("returnLiveModeBtn").addEventListener("click",openEmergencyChoices);
 $("exportEmergencyGateBtn").addEventListener("click",exportEmergencyBackup);
-$("returnLiveGateBtn").addEventListener("click",returnToLiveMode);
+$("takeOfflineDataLiveBtn").addEventListener("click",takeOfflineDataLive);
+$("goLiveWithoutDataBtn").addEventListener("click",goLiveWithoutOfflineData);
+$("exportInvoiceListBtn").addEventListener("click",()=>exportInvoicesToExcel(invoices,"Pharmacy-Plan-B-Invoice-List-"+new Date().toISOString().replace(/[:.]/g,"-")+".xlsx"));
 if(localEmergencyMode){hideConnectionGate();setCloudStatus("⚠ Offline Mode — not synchronized",true);updateEmergencyBanner();}
 else{showConnectionGate();}
 const pendingCloudIds=new Set();
@@ -793,10 +892,12 @@ function saveInvoices(){
 }
 async function nextInvoiceNumber(){
   if(localEmergencyMode){
-    const max=invoices.reduce((n,invoice)=>Math.max(n,Number(String(invoice.number||"").replace(/\D/g,""))||0),0);
+    const max=invoices.reduce((n,invoice)=>Math.max(n,Number(String(invoice.number||"").split("-").pop())||0),0);
     const stored=Number(localStorage.getItem(SERIAL_KEY)||0)||0;
     const serial=Math.max(max+1,stored||1);localStorage.setItem(SERIAL_KEY,String(serial+1));
-    return "LOCAL-INV-"+String(serial).padStart(5,"0");
+    let deviceId=localStorage.getItem(LOCAL_DEVICE_KEY);
+    if(!deviceId){deviceId=(window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)).replace(/-/g,"").slice(0,6).toUpperCase();localStorage.setItem(LOCAL_DEVICE_KEY,deviceId);}
+    return "LOCAL-"+deviceId+"-"+String(serial).padStart(5,"0");
   }
   if(!cloudReady)throw new Error("The shared database is not connected yet.");
   let serial;
