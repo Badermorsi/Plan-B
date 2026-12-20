@@ -432,7 +432,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
   <div class="actions"><button id="completeOrderBtn" class="primary-btn" type="button">Complete Order</button></div>
 </div></section><section id="detailPanel" class="panel"><div class="card">
 <div class="detail-head"><div><h2 id="detailTitle">Invoice details</h2><div id="detailMeta" class="detail-meta"></div></div><div id="detailStatusBox" class="detail-status-box"><div style="font-size:11px;font-weight:800;color:var(--muted);margin-bottom:7px">ORDER STATUS</div><span id="detailStatusPill" class="status-pill status-pending">Pending</span></div><button id="backToInvoices" class="secondary-btn">← Back to Invoice List</button></div>
-<div class="table-wrap"><table><thead><tr><th>SKU</th><th>Item Name</th><th>Unit</th><th>Quantity</th><th>Retail Total</th><th>VAT %</th><th>Price with VAT Total</th></tr></thead><tbody id="detailRows"></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>SKU</th><th>Item Name</th><th>Unit</th><th>Quantity</th><th>Price Details</th></tr></thead><tbody id="detailRows"></tbody></table></div>
 <div class="detail-total"><span>Total amount:</span><span id="detailTotal">0.00 AED</span></div>
 <div style="border-top:1px solid var(--border);padding-top:16px;margin-top:8px">
   <button id="toggleOrderTransactions" class="secondary-btn" type="button" aria-expanded="false">＋ Show Order Transactions</button>
@@ -1319,8 +1319,12 @@ function openOfferItems(index){
   $("offerItemsAdd").onclick=()=>{
     const selected=[...$("offerItemsRows").querySelectorAll(".offer-item-check:checked")].map(box=>items.find(it=>String(it.sku).toLowerCase()===box.dataset.sku.toLowerCase())).filter(Boolean);
     const added=[],duplicates=[];
-    selected.forEach(it=>{if(findDuplicateInvoiceLine(it)>=0){duplicates.push(`${it.name} (${it.sku})`);return;}const fresh={item:it,query:"",quantity:"",committed:true,unit:"Box",unitCount:getUnitRule(it)?.count||null,discountPercent:offerDiscountPercent(getCurrentOfferValue({item:it})),discountManuallyEdited:false};const blank=invoiceLines.findIndex(l=>!l.item&&!String(l.query||"").trim());if(blank>=0)invoiceLines[blank]=fresh;else invoiceLines.push(fresh);added.push(it.name);});
-    if(!invoiceLines.some(l=>!l.item&&!String(l.query||"").trim()))invoiceLines.unshift(createBlankLine());
+    const offerLines=[];
+    selected.forEach(it=>{if(findDuplicateInvoiceLine(it)>=0){duplicates.push(`${it.name} (${it.sku})`);return;}const fresh={item:it,query:"",quantity:"",committed:true,unit:"Box",unitCount:getUnitRule(it)?.count||null,discountPercent:offerDiscountPercent(getCurrentOfferValue({item:it})),discountManuallyEdited:false};offerLines.push(fresh);added.push(it.name);});
+    // Campaign items are inserted at the beginning of the invoice, ahead of
+    // the item whose offer icon opened this picker. Keep all existing rows.
+    if(offerLines.length)invoiceLines=[...offerLines,...invoiceLines];
+    if(!invoiceLines.some(l=>!l.item&&!String(l.query||"").trim()))invoiceLines.push(createBlankLine());
     $("offerItemsModal").style.display="none";renderInvoiceRows();
     let message=added.length?`Added:\n${added.join("\n")}`:"No new items were added.";if(duplicates.length)message+=`\n\nAlready in this invoice (skipped):\n${duplicates.join("\n")}`;alert(message);
   };
@@ -1847,7 +1851,14 @@ async function createInvoice(){
         }
         line.committed=true;
       }
-      if(!invoiceLines.some(line=>!line.item&&!String(line.query||"").trim()))invoiceLines.push(createBlankLine());
+      // Put items that were waiting for confirmation at the top of the
+      // invoice, ahead of items that were already confirmed. The fresh scan
+      // row stays at the very top so the next item can be entered immediately.
+      const newlyConfirmed=unconfirmed.map(({line})=>line).filter(line=>line.item&&line.committed);
+      const newlyConfirmedSet=new Set(newlyConfirmed);
+      const previouslyConfirmed=invoiceLines.filter(line=>line.item&&line.committed&&!newlyConfirmedSet.has(line));
+      const unfinished=invoiceLines.filter(line=>!line.item&&String(line.query||"").trim());
+      invoiceLines=[createBlankLine(),...newlyConfirmed,...previouslyConfirmed,...unfinished];
     }else{
       // Remove every unconfirmed selection/search. Confirmed invoice rows stay untouched.
       invoiceLines=invoiceLines.filter(line=>line.committed);
@@ -2518,20 +2529,24 @@ function printInvoice(number){
         <td class="amount">${money(total)}</td>
       </tr>`;
   }).join("");
-  // Calculate VAT from each line's actual VAT rate, not as the difference
-  // between the invoice total and the original retail price. This keeps any
-  // manual final-price override in the line total without incorrectly treating
-  // the override difference as VAT. A 0% VAT item contributes exactly AED 0 VAT.
-  const vatBreakdown=invoice.lines.reduce((totals,line)=>{
-    const lineTotal=Number(line.priceVatTotal??((Number(line.priceVat)||0)*(Number(line.quantity)||1)))||0;
+  // Invoice-wide totals: total retail + total VAT - total discount = total amount.
+  // Use the saved final line total so historical campaign offers and manual
+  // final-price overrides remain reflected correctly.
+  const invoiceBreakdown=invoice.lines.reduce((totals,line)=>{
+    const qty=Math.max(0,Number(line.quantity)||0);
+    const divisor=Math.max(1,Number(line.unitCount)||1);
+    const factor=qty/divisor;
+    const retail=Math.max(0,(Number(line.retail)||0)*factor);
+    const listedInclusive=Math.max(0,(Number(line.priceVat)||0)*factor);
+    const finalTotal=Math.max(0,Number(line.priceVatTotal??listedInclusive)||0);
     const vatRate=Math.max(0,Number(line.vat)||0);
-    const lineVat=vatRate>0?lineTotal-(lineTotal/(1+vatRate/100)):0;
-    totals.vat+=lineVat;
-    totals.subtotal+=lineTotal-lineVat;
+    const isOverride=line.manualPriceVatTotal!==null&&line.manualPriceVatTotal!==undefined;
+    const vat=isOverride?(vatRate>0?finalTotal-finalTotal/(1+vatRate/100):0):Math.max(0,listedInclusive-retail);
+    const discount=isOverride?0:Math.max(0,listedInclusive-finalTotal);
+    totals.retail+=retail;totals.vat+=vat;totals.discount+=discount;
     return totals;
-  },{subtotal:0,vat:0});
-  const itemSubtotal=vatBreakdown.subtotal;
-  const vatTotal=vatBreakdown.vat;
+  },{retail:0,vat:0,discount:0});
+  const invoiceGrandTotal=Number(invoice.total)||Math.max(0,invoiceBreakdown.retail+invoiceBreakdown.vat-invoiceBreakdown.discount);
   const html=`
 <!DOCTYPE html>
 <html lang="en">
@@ -2609,9 +2624,10 @@ td{font-size:11px;font-weight:900;color:#000!important;padding:6px 1px;vertical-
     <tbody>${rows}</tbody>
   </table>
   <div class="totals">
-    <div class="total-line"><span>Subtotal (excl. VAT)</span><span>${money(itemSubtotal)} AED</span></div>
-    <div class="total-line"><span>VAT</span><span>${money(vatTotal)} AED</span></div>
-    <div class="total-line grand"><span>TOTAL</span><span>${money(invoice.total)} AED</span></div>
+    <div class="total-line"><span>Total Retail</span><span>${money(invoiceBreakdown.retail)} AED</span></div>
+    <div class="total-line"><span>Total VAT</span><span>${money(invoiceBreakdown.vat)} AED</span></div>
+    <div class="total-line"><span>Total Discount</span><span>−${money(invoiceBreakdown.discount)} AED</span></div>
+    <div class="total-line grand"><span>Total Amount</span><span>${money(invoiceGrandTotal)} AED</span></div>
   </div>
   <div class="rule"></div>
   <div class="customer-footer">
@@ -2661,17 +2677,26 @@ function openInvoice(number){
     location
   ].join("<br>");
   $("detailRows").innerHTML=invoice.lines.map(line=>{
-    const quantity=Math.max(1,Number(line.quantity)||1);
-    const retailTotal=line.retailTotal??line.retail*quantity;
-    const priceVatTotal=line.priceVatTotal??line.priceVat*quantity;
+    const quantity=Math.max(0,Number(line.quantity)||0);
+    const divisor=Math.max(1,Number(line.unitCount)||1);
+    const factor=quantity/divisor;
+    const retail=Math.max(0,(Number(line.retail)||0)*factor);
+    const listedInclusive=Math.max(0,(Number(line.priceVat)||0)*factor);
+    const total=Math.max(0,Number(line.priceVatTotal??listedInclusive)||0);
+    const vatRate=Math.max(0,Number(line.vat)||0);
+    const override=line.manualPriceVatTotal!==null&&line.manualPriceVatTotal!==undefined;
+    const vat=override?(vatRate>0?total-total/(1+vatRate/100):0):Math.max(0,listedInclusive-retail);
+    const discount=override?0:Math.max(0,listedInclusive-total);
+    const detailRows=[`<div class="price-breakdown-line"><span class="label">Retail</span><span class="value">${money(retail)} AED</span></div>`];
+    if(vat>0.00001)detailRows.push(`<div class="price-breakdown-line"><span class="label">VAT</span><span class="value">${money(vat)} AED</span></div>`);
+    if(discount>0.00001)detailRows.push(`<div class="price-breakdown-line discount"><span class="label">Discount${Number(line.discountPercent)>0?` (${money(line.discountPercent)}%)`:""}</span><span class="value">−${money(discount)} AED</span></div>`);
+    detailRows.push(`<div class="price-breakdown-line grand"><span class="label">Total Amount</span><span class="value">${money(total)} AED</span></div>`);
     return`<tr>
       <td class="data-cell">${escapeHtml(line.sku)}</td>
       <td class="item-name">${escapeHtml(line.name)}</td>
       <td class="data-cell">${escapeHtml(line.unit||"Box")}</td>
       <td class="data-cell">${quantity}</td>
-      <td class="data-cell">${money(retailTotal)}</td>
-      <td class="data-cell">${money(line.vat)}%</td>
-      <td class="data-cell">${money(priceVatTotal)}</td>
+      <td><div class="price-breakdown">${detailRows.join("")}</div></td>
     </tr>`;
   }).join("");
   $("detailTotal").textContent=money(invoice.total)+" AED";
