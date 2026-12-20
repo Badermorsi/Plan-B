@@ -229,26 +229,33 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 </head>
 <body>
 <style>
-#branchChooser{position:fixed;inset:0;z-index:100000;background:radial-gradient(circle at 12% 8%,rgba(210,239,225,.95),transparent 32%),linear-gradient(135deg,#f4f8f5 0%,#e7f0eb 52%,#f8faf8 100%);display:flex;align-items:center;justify-content:center;padding:30px 22px;font-family:Arial,sans-serif;overflow-y:auto}
-.branch-chooser-inner{width:min(1060px,100%);text-align:center;color:#183b30;padding:18px 0}
-.branch-chooser-kicker{display:inline-flex;align-items:center;gap:9px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#28745b;font-weight:800;margin-bottom:17px;padding:9px 14px;border:1px solid #cfe3d7;border-radius:30px;background:rgba(255,255,255,.72)}
-.branch-chooser-kicker:before{content:"";width:8px;height:8px;border-radius:50%;background:#2e9a70;box-shadow:0 0 0 4px #dff2e8}
-.branch-chooser-inner h1{font-size:clamp(30px,4vw,43px);letter-spacing:-1.2px;margin:0 0 11px;color:#173b30;font-weight:800}
-.branch-chooser-inner p{color:#61776d;margin:0 0 36px;font-size:15px;line-height:1.6}
-.branch-choice-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-.branch-choice{position:relative;display:flex;align-items:center;gap:17px;text-align:left;border:1px solid #dce8e0;background:rgba(255,255,255,.94);color:#183b30;border-radius:20px;padding:22px 23px;min-height:112px;cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s;box-shadow:0 8px 24px rgba(25,65,48,.07);overflow:hidden}
-.branch-choice:before{content:"";position:absolute;left:0;top:18px;bottom:18px;width:4px;border-radius:0 4px 4px 0;background:#55a984;opacity:.85}
-.branch-choice:hover{transform:translateY(-4px);border-color:#9bcdb4;box-shadow:0 16px 34px rgba(25,65,48,.14);background:#fff}
-.branch-choice .branch-symbol{flex:0 0 52px;display:flex;width:52px;height:52px;border-radius:16px;background:linear-gradient(145deg,#e8f6ee,#d5ebdf);color:#267452;align-items:center;justify-content:center;margin:0;font-size:0}
-.branch-choice .branch-symbol svg{width:25px;height:25px;display:block}
+#branchChooser{position:fixed;inset:0;z-index:100000;background:radial-gradient(ellipse at 14% 8%,rgba(116,190,151,.32),transparent 34%),radial-gradient(ellipse at 88% 88%,rgba(45,128,91,.28),transparent 38%),linear-gradient(135deg,#e8f3ec 0%,#dcebe1 48%,#f0f6f1 100%);display:flex;align-items:center;justify-content:center;padding:34px 22px;font-family:Arial,sans-serif;overflow-y:auto}
+#branchChooser:before,#branchChooser:after{content:"";position:fixed;border:1px solid rgba(45,119,83,.10);border-radius:50%;pointer-events:none}
+#branchChooser:before{width:520px;height:520px;top:-310px;right:-130px;box-shadow:0 0 0 34px rgba(45,119,83,.025),0 0 0 70px rgba(45,119,83,.02)}
+#branchChooser:after{width:420px;height:420px;bottom:-290px;left:-140px;box-shadow:0 0 0 30px rgba(45,119,83,.025),0 0 0 65px rgba(45,119,83,.02)}
+.branch-chooser-inner{position:relative;z-index:1;width:min(1120px,100%);text-align:center;color:#183b30;padding:20px 0}
+.branch-chooser-kicker{display:inline-flex;align-items:center;gap:10px;font-size:10px;letter-spacing:2.2px;text-transform:uppercase;color:#216b4c;font-weight:900;margin-bottom:19px;padding:10px 17px;border:1px solid rgba(72,143,103,.25);border-radius:30px;background:rgba(255,255,255,.62);box-shadow:0 5px 18px rgba(31,87,58,.06);backdrop-filter:blur(10px)}
+.branch-chooser-kicker:before{content:"";width:8px;height:8px;border-radius:50%;background:#269866;box-shadow:0 0 0 5px rgba(38,152,102,.13),0 0 14px rgba(38,152,102,.4)}
+.branch-chooser-inner h1{font-size:clamp(34px,4.4vw,49px);letter-spacing:-1.7px;margin:0 0 12px;color:#153c2d;font-weight:900}
+.branch-chooser-inner p{color:#5b7668;margin:0 0 38px;font-size:15px;line-height:1.65}
+.branch-choice-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:19px}
+.branch-choice{position:relative;isolation:isolate;display:flex;align-items:center;gap:17px;text-align:left;border:1px solid rgba(255,255,255,.92);background:linear-gradient(145deg,rgba(255,255,255,.97),rgba(246,251,247,.91));color:#183b30;border-radius:23px;padding:22px 22px;min-height:126px;cursor:pointer;transition:transform .24s ease,box-shadow .24s ease,border-color .24s ease;box-shadow:0 12px 28px rgba(24,75,48,.09),inset 0 1px 0 #fff;overflow:hidden}
+.branch-choice:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(115deg,rgba(70,160,111,.09),transparent 45%,rgba(255,255,255,.4));opacity:.75}
+.branch-choice:after{content:"";position:absolute;right:-35px;top:-48px;width:130px;height:130px;border:1px solid rgba(55,143,94,.10);border-radius:50%;box-shadow:0 0 0 17px rgba(55,143,94,.035),0 0 0 35px rgba(55,143,94,.025);z-index:-1}
+.branch-choice:hover{transform:translateY(-7px);border-color:#a4d2b6;box-shadow:0 22px 42px rgba(23,82,51,.16),inset 0 1px 0 #fff;background:#fff}
+.branch-choice:focus-visible{outline:3px solid rgba(38,137,87,.35);outline-offset:4px}
+.branch-choice .branch-symbol{position:relative;flex:0 0 60px;display:flex;width:60px;height:60px;border-radius:19px;background:linear-gradient(145deg,#e5f5eb,#cce8d7);color:#26754f;align-items:center;justify-content:center;margin:0;font-size:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 7px 15px rgba(40,112,72,.09)}
+.branch-choice .branch-symbol svg{width:28px;height:28px;display:block;filter:drop-shadow(0 2px 1px rgba(24,87,53,.12))}
 .branch-choice .branch-copy{min-width:0;flex:1}
-.branch-choice strong{font-size:18px;line-height:1.25;display:block;color:#1d4234;font-weight:800}
-.branch-choice small{display:block;color:#82938a;margin-top:6px;font-size:11px;letter-spacing:.35px}
-.branch-choice .branch-arrow{font-size:23px;color:#8ca99a;transition:transform .2s,color .2s}
-.branch-choice:hover .branch-arrow{transform:translateX(4px);color:#287b59}
+.branch-choice strong{font-size:19px;line-height:1.25;display:block;color:#1a4934;font-weight:850;letter-spacing:-.35px}
+.branch-choice small{display:inline-flex;align-items:center;gap:6px;color:#779083;margin-top:9px;font-size:9px;letter-spacing:1.15px;font-weight:800}
+.branch-choice small:before{content:"";width:6px;height:6px;border-radius:50%;background:#58a87b}
+.branch-choice .branch-arrow{display:flex;align-items:center;justify-content:center;flex:0 0 32px;width:32px;height:32px;border-radius:11px;background:#edf6f0;color:#4b8d68;font-size:23px;transition:transform .22s,background .22s,color .22s}
+.branch-choice:hover .branch-arrow{transform:translateX(4px);background:#287b59;color:#fff}
 #switchBranchBtn{display:none;white-space:nowrap}
-@media(max-width:760px){.branch-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.branch-choice{padding:18px 16px;min-height:100px;gap:12px}.branch-choice .branch-symbol{flex-basis:44px;width:44px;height:44px;border-radius:13px}.branch-choice strong{font-size:16px}}
-@media(max-width:480px){#branchChooser{padding:18px 14px}.branch-choice-grid{grid-template-columns:1fr;gap:11px}.branch-choice{min-height:88px}.branch-chooser-inner p{margin-bottom:24px}}
+@media(max-width:760px){.branch-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.branch-choice{padding:19px 17px;min-height:112px;gap:13px}.branch-choice .branch-symbol{flex-basis:50px;width:50px;height:50px;border-radius:16px}.branch-choice strong{font-size:17px}}
+@media(max-width:480px){#branchChooser{padding:20px 14px}.branch-choice-grid{grid-template-columns:1fr;gap:12px}.branch-choice{min-height:94px}.branch-chooser-inner p{margin-bottom:25px}.branch-chooser-inner h1{font-size:34px}}
+@media(prefers-reduced-motion:reduce){.branch-choice,.branch-choice .branch-arrow{transition:none}}
 </style>
 <div id="branchChooser" aria-label="Choose pharmacy branch">
  <div class="branch-chooser-inner">
@@ -2855,7 +2862,7 @@ function setBranchStorageKeys(branch){
 function renderBranchChooser(){
   const grid=$("branchChoiceGrid");
   const branchIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5h17M5.5 20V7.5L12 4l6.5 3.5V20M9 20v-5h6v5M8.5 9.5h.01M12 9.5h.01M15.5 9.5h.01"/></svg>';
-  grid.innerHTML=APP_BRANCHES.map(branch=>`<button class="branch-choice" type="button" data-branch="${branch.id}"><span class="branch-symbol">${branchIcon}</span><span class="branch-copy"><strong>${escapeHtml(branch.name)}</strong><small>OPEN BRANCH WORKSPACE</small></span><span class="branch-arrow" aria-hidden="true">›</span></button>`).join("");
+  grid.innerHTML=APP_BRANCHES.map((branch,index)=>`<button class="branch-choice" type="button" data-branch="${branch.id}" aria-label="Open ${escapeHtml(branch.name)} branch"><span class="branch-symbol">${branchIcon}</span><span class="branch-copy"><strong>${escapeHtml(branch.name)}</strong><small>OPEN WORKSPACE</small></span><span class="branch-arrow" aria-hidden="true">›</span></button>`).join("");
   grid.querySelectorAll("[data-branch]").forEach(button=>button.addEventListener("click",()=>activateBranch(button.dataset.branch)));
 }
 async function activateBranch(branchId){
