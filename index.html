@@ -209,6 +209,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 
 .cancel-create-btn{padding:9px 13px!important;min-height:36px!important;font-size:12px!important;border:1px solid #dce5ed!important;background:#f5f7fa!important;color:#526477!important;border-radius:9px!important}
 .price-edit-btn,.offer-info-btn{border:0;border-radius:7px;padding:4px 7px;margin-left:5px;cursor:pointer;font-size:12px;font-weight:800}
+.price-breakdown{min-width:150px;line-height:1.55;font-size:12px;white-space:nowrap}.price-breakdown-line{display:flex;justify-content:space-between;gap:12px;color:#536477}.price-breakdown-line.discount{color:#c2414b}.price-breakdown-line.grand{margin-top:3px;padding-top:4px;border-top:1px solid #dce6e4;color:#123d36;font-weight:900;font-size:13px}.price-breakdown-line .label{font-weight:600}.price-breakdown-line .value{font-variant-numeric:tabular-nums;font-weight:700}
 .price-edit-btn{background:#eaf5f2;color:#087f70}.offer-info-btn{background:#fff5d9;color:#8a6200}
 .price-override-tag{display:inline-block;margin-left:5px;padding:2px 5px;border-radius:5px;background:#e8f4ff;color:#245f91;font-size:9px;font-weight:800}
 .discount-input{width:68px;padding:7px 5px;border:1px solid #dce5ed;border-radius:8px;text-align:center;font-size:12px}
@@ -222,7 +223,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 .offer-items-table th:first-child,.offer-items-table td:first-child{width:48px;text-align:center}
 .offer-items-table input[type=checkbox]{width:17px;height:17px;cursor:pointer}
 .offer-items-modal .modal-actions{display:flex;justify-content:flex-end;gap:9px;padding-top:8px}
-.offer-info-btn{border:0;background:#fff4d6;border-radius:50%;width:28px;height:28px;cursor:pointer;margin-left:7px}
+.offer-info-btn{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;border:1px solid #cce9df;background:#effaf5;color:#087f66;border-radius:8px;width:27px;height:25px;cursor:pointer;margin-left:7px;padding:0;transition:background .15s,border-color .15s,transform .15s}.offer-info-btn:hover{background:#dff5eb;border-color:#8bcdb6;transform:translateY(-1px)}.offer-info-btn svg{width:16px;height:16px;display:block}
 
 </style>
 </head>
@@ -1344,6 +1345,34 @@ function getLinePriceVat(line,quantity){
   total*=1-manualDiscount/100;
   return total;
 }
+function getLinePriceBreakdown(line,quantity){
+  if(!line||!line.item)return {retail:0,vat:0,discount:0,total:0,discountPercent:0};
+  const adjusted=getOfferAdjustedQuantity(line,quantity);
+  const factor=adjusted/Math.max(1,getLineDivisor(line));
+  const retail=Math.max(0,(Number(line.item.retail)||0)*factor);
+  const listedVatInclusive=Math.max(0,(Number(line.item.priceVat)||0)*factor);
+  const total=getLinePriceVat(line,quantity);
+  const vatRate=Math.max(0,Number(line.item.vat)||0);
+  // A manual final-price override is not a discount. Show VAT contained in
+  // that overridden final amount and keep the discount row hidden.
+  if(line.manualPriceVatTotal!==null&&line.manualPriceVatTotal!==undefined){
+    const vat=vatRate>0?total-(total/(1+vatRate/100)):0;
+    return {retail,vat:Math.max(0,vat),discount:0,total,discountPercent:0};
+  }
+  const vat=Math.max(0,listedVatInclusive-retail);
+  const discount=Math.max(0,listedVatInclusive-total);
+  return {retail,vat,discount,total,discountPercent:discount>0?(Number(line.discountPercent)||0):0};
+}
+function renderLinePriceBreakdown(line,quantity,index){
+  if(!line||!line.item)return "—";
+  const b=getLinePriceBreakdown(line,quantity);
+  const rows=[`<div class="price-breakdown-line"><span class="label">Retail</span><span class="value">${money(b.retail)} AED</span></div>`];
+  if(b.vat>0.00001)rows.push(`<div class="price-breakdown-line"><span class="label">VAT</span><span class="value">${money(b.vat)} AED</span></div>`);
+  if(b.discount>0.00001)rows.push(`<div class="price-breakdown-line discount"><span class="label">Discount${b.discountPercent>0?` (${money(b.discountPercent)}%)`:""}</span><span class="value">−${money(b.discount)} AED</span></div>`);
+  rows.push(`<div class="price-breakdown-line grand"><span class="label">Total Amount</span><span class="value">${money(b.total)} AED</span></div>`);
+  rows.push(`<div style="text-align:right;margin-top:3px"><button type="button" class="price-edit-btn" data-price-edit="${index}" title="Edit final VAT-inclusive price">✎ Edit final price</button>${line.manualPriceVatTotal!==null&&line.manualPriceVatTotal!==undefined?`<small class="price-override-tag">Custom</small>`:""}</div>`);
+  return `<div class="price-breakdown">${rows.join("")}</div>`;
+}
 function showOfferInfo(index){openOfferItems(index);}
 function openManualPriceEditor(index){
   const line=invoiceLines[index];if(!line||!line.item)return;
@@ -1406,7 +1435,7 @@ function renderInvoiceRows(){
             value="${item?escapeHtml(item.sku):escapeHtml(line.query||"")}" data-index="${index}">
         </div>
       </td>
-      <td class="data-cell item-name ${item?"":"empty-value"}">${item?`${escapeHtml(item.name)}${preparedRecord&&Number(preparedRecord.quantity)>0?` <span class="prepared-invoice-mark" title="${escapeHtml(preparedRecord.quantity)} already prepared">✓ Prepared: ${escapeHtml(preparedRecord.quantity)}</span>`:""}${getActiveOffer(line)?` <button type="button" class="offer-info-btn" data-offer-info="${index}" title="View active offer">🏷</button>`:""}`:"—"}</td>
+      <td class="data-cell item-name ${item?"":"empty-value"}">${item?`${escapeHtml(item.name)}${preparedRecord&&Number(preparedRecord.quantity)>0?` <span class="prepared-invoice-mark" title="${escapeHtml(preparedRecord.quantity)} already prepared">✓ Prepared: ${escapeHtml(preparedRecord.quantity)}</span>`:""}${getActiveOffer(line)?` <button type="button" class="offer-info-btn" data-offer-info="${index}" title="View active offer" aria-label="View active offer"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 12.2V5.5c0-1.1.9-2 2-2h6.7l8.2 8.2a1.8 1.8 0 0 1 0 2.5l-5.7 5.7a1.8 1.8 0 0 1-2.5 0L3.5 12.2Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="8.1" cy="8.1" r="1.35" fill="currentColor"/><path d="m12 14.8 3.4-3.4m-3.1.1a.8.8 0 1 0 0-1.6.8.8 0 0 0 0 1.6Zm3.7 4.1a.8.8 0 1 0 0-1.6.8.8 0 0 0 0 1.6Z" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg></button>`:""}`:"—"}</td>
       <td class="unit-cell">${item?(()=>{
         const options=getLineUnitOptions(line);
         const selected=options.includes(line.unit||"Box")?(line.unit||"Box"):"Box";
@@ -1417,9 +1446,9 @@ function renderInvoiceRows(){
       <td class="data-cell">${item?money(item.retail):"—"}</td>
       <td class="data-cell">${item?money(item.vat)+"%":"—"}</td>
       <td>${item?`<input type="number" class="discount-input" data-discount="${index}" min="0" max="100" step="0.01" value="${Number(line.discountPercent)||0}" aria-label="Discount percentage">`:"—"}</td>
-      <td class="data-cell price-total-cell">${item?`${money(getLinePriceVat(line,quantity))} <button type="button" class="price-edit-btn" data-price-edit="${index}" title="Edit final VAT-inclusive price">✎</button>${line.manualPriceVatTotal!==null&&line.manualPriceVatTotal!==undefined?`<small class="price-override-tag">Custom</small>`:""}`:"—"}</td>
+      <td class="data-cell price-total-cell">${item?renderLinePriceBreakdown(line,quantity,index):"—"}</td>
       <td><div class="row-button-group">
-        ${editingInvoiceNumber?(index===0?`<button class="add-btn" type="button" title="Add this item and create a new row above" aria-label="Add new invoice row above" data-edit-add>+</button>`:""):(item&&!line.committed?`<button class="add-btn" type="button" title="Confirm this item and scan the next item at the top" aria-label="Confirm item and add next item" data-add="${index}">+</button>`:"")}
+        ${index===0?(editingInvoiceNumber?`<button class="add-btn" type="button" title="Add this item and create a new row above" aria-label="Add new invoice row above" data-edit-add>+</button>`:(item&&!line.committed?`<button class="add-btn" type="button" title="Confirm this item and scan the next item at the top" aria-label="Confirm item and add next item" data-add="0">+</button>`:"")):""}
         <button class="remove-row-btn" type="button" title="Remove this item row" aria-label="Remove item row" data-remove="${index}">×</button>
       </div></td>`;
     tbody.appendChild(tr);
@@ -1443,7 +1472,7 @@ function renderInvoiceRows(){
   tbody.querySelectorAll("[data-discount]").forEach(input=>{
     input.addEventListener("input",event=>{
       const index=Number(event.currentTarget.dataset.discount),value=Number(event.currentTarget.value);
-      if(Number.isFinite(value)&&value>=0&&value<=100){invoiceLines[index].discountPercent=value;invoiceLines[index].discountManuallyEdited=true;const row=event.currentTarget.closest("tr");row.cells[7].innerHTML=`${money(getLinePriceVat(invoiceLines[index],invoiceLines[index].quantity))} <button type="button" class="price-edit-btn" data-price-edit="${index}" title="Edit final VAT-inclusive price">✎</button>${invoiceLines[index].manualPriceVatTotal!==null&&invoiceLines[index].manualPriceVatTotal!==undefined?`<small class="price-override-tag">Custom</small>`:""}`;row.cells[7].querySelector("[data-price-edit]").addEventListener("click",()=>openManualPriceEditor(index));updateTotal();}
+      if(Number.isFinite(value)&&value>=0&&value<=100){invoiceLines[index].discountPercent=value;invoiceLines[index].discountManuallyEdited=true;const row=event.currentTarget.closest("tr");row.cells[7].innerHTML=renderLinePriceBreakdown(invoiceLines[index],invoiceLines[index].quantity,index);row.cells[7].querySelector("[data-price-edit]").addEventListener("click",()=>openManualPriceEditor(index));updateTotal();}
     });
     input.addEventListener("change",()=>renderInvoiceRows());
   });
@@ -1465,7 +1494,8 @@ function renderInvoiceRows(){
           // Retail is the item's unit retail price; only the VAT-inclusive total
           // changes with quantity (and remains zero when quantity is zero).
           row.cells[4].textContent=money(item.retail);
-          row.cells[7].textContent=money(getLinePriceVat(invoiceLines[index],value));
+          row.cells[7].innerHTML=renderLinePriceBreakdown(invoiceLines[index],value,index);
+          const editPriceButton=row.cells[7].querySelector("[data-price-edit]");if(editPriceButton)editPriceButton.addEventListener("click",()=>openManualPriceEditor(index));
         }
         updateTotal();
       }
