@@ -1455,7 +1455,7 @@ function renderInvoiceRows(){
       <td>${item?`<input type="number" class="discount-input" data-discount="${index}" min="0" max="100" step="0.01" value="${Number(line.discountPercent)||0}" aria-label="Discount percentage">`:"—"}</td>
       <td class="data-cell price-total-cell">${item?renderLinePriceBreakdown(line,quantity,index):"—"}</td>
       <td><div class="row-button-group">
-        ${index===0?(editingInvoiceNumber?`<button class="add-btn" type="button" title="Add a new row at the top" aria-label="Add new invoice row at top" data-edit-add>+</button>`:`<button class="add-btn" type="button" title="Confirm this item and keep the next entry row at the top" aria-label="Confirm item or focus the top entry row" data-add="0">+</button>`):""}
+        ${index===0?`<button class="add-btn" type="button" title="Add or confirm item; keep the action on the top row" aria-label="Add or confirm item on top row" data-top-add>+</button>`:""}
         <button class="remove-row-btn" type="button" title="Remove this item row" aria-label="Remove item row" data-remove="${index}">×</button>
       </div></td>`;
     tbody.appendChild(tr);
@@ -1515,8 +1515,12 @@ function renderInvoiceRows(){
       renderInvoiceRows();
     });
   });
-  tbody.querySelectorAll("[data-add]").forEach(button=>button.addEventListener("click",()=>addNextLine(Number(button.dataset.add))));
-  tbody.querySelectorAll("[data-edit-add]").forEach(button=>button.addEventListener("click",addEditLineAtTop));
+  // One Add action only: always attached to the first visible invoice row.
+  // It is rebound on every render, including immediately after a row is deleted.
+  tbody.querySelectorAll("[data-top-add]").forEach(button=>button.addEventListener("click",()=>{
+    if(editingInvoiceNumber)addEditLineAtTop();
+    else addNextLine(0);
+  }));
   tbody.querySelectorAll("[data-remove]").forEach(button=>button.addEventListener("click",()=>removeLine(Number(button.dataset.remove))));
   updateTotal();
 }
@@ -1600,6 +1604,8 @@ function removeLine(index){
   }
   invoiceLines.splice(index,1);
   if(!invoiceLines.length)invoiceLines=[createBlankLine()];
+  // Keep a valid first row; renderInvoiceRows always puts the + action there.
+  if(!invoiceLines[0])invoiceLines.unshift(createBlankLine());
   renderInvoiceRows();
 }
 function findExactBarcode(query){
