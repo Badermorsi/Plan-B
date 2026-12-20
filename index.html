@@ -1545,16 +1545,16 @@ function showWorkflowBusy(message){
 }
 function hideWorkflowBusy(){if(workflowBusyIndicator)workflowBusyIndicator.style.display="none";}
 async function runWorkflowAction(button,key,message,action){
-  // Keep the action visually silent: no "Checking lock" or "Opening" banner.
-  // The button is still disabled during the atomic Firestore lock request so
-  // repeated clicks cannot start duplicate Edit/Preparation attempts.
   if(workflowActionInFlight.has(key))return;
   workflowActionInFlight.add(key);
-  if(button){button.disabled=true;button.setAttribute("aria-busy","true");}
+  const originalTitle=button?.title||"";
+  if(button){button.disabled=true;button.setAttribute("aria-busy","true");button.title=message;}
+  showWorkflowBusy(message);
   try{return await action();}
   finally{
     workflowActionInFlight.delete(key);
-    if(button&&button.isConnected){button.disabled=false;button.removeAttribute("aria-busy");}
+    if(button&&button.isConnected){button.disabled=false;button.removeAttribute("aria-busy");button.title=originalTitle;}
+    if(!workflowActionInFlight.size)hideWorkflowBusy();
   }
 }
 function bindWorkflowActions(tbody){
@@ -1716,11 +1716,11 @@ async function acquireEditLock(number){
     const snap=await transaction.get(ref);
     if(!snap.exists)throw new Error("Invoice document was not found in the shared database.");
     const data=snap.data()||{};
-    if(lockIsActive(data,"preparationLockOwner","preparationLockUntil",now)&&data.preparationLockOwner!==workflowSessionId){holder=data.preparationLockLabel||"another PC is preparing this invoice";return;}
-    if(lockIsActive(data,"editLockOwner","editLockUntil",now)&&data.editLockOwner!==workflowSessionId){holder=data.editLockLabel||"another PC is editing this invoice";return;}
+    if(lockIsActive(data,"preparationLockOwner","preparationLockUntil",now)&&data.preparationLockOwner!==workflowSessionId){holder=data.preparationLockLabel||"This invoice is being prepared on another device";return;}
+    if(lockIsActive(data,"editLockOwner","editLockUntil",now)&&data.editLockOwner!==workflowSessionId){holder=data.editLockLabel||"This invoice is being edited on another device";return;}
     transaction.update(ref,{editLockOwner:workflowSessionId,editLockLabel:"This invoice is being edited",editLockUntil:now+WORKFLOW_LOCK_TTL_MS,editLockUpdatedAt:now});acquired=true;
   });
-  if(!acquired)return {ok:false,holder};
+  if(!acquired)return {ok:false,holder,mode:holder.toLowerCase().includes("edit")?"edit":"preparation"};
   editLockInvoiceNumber=number;editLockLostNotified=false;clearInterval(editHeartbeat);
   editHeartbeat=setInterval(async()=>{
     try{const owned=await refreshEditLock(number);if(!owned&&editingInvoiceNumber===number&&!editLockLostNotified){editLockLostNotified=true;alert("The shared Edit lock was lost. This invoice will be closed to prevent conflicting changes.");resetInvoiceForm();showTab("invoices");}}
@@ -1744,11 +1744,11 @@ async function acquirePreparationLock(number){
   await cloudDb.runTransaction(async transaction=>{
     const snap=await transaction.get(ref);if(!snap.exists)throw new Error("Invoice document was not found in the shared database.");
     const data=snap.data()||{};
-    if(lockIsActive(data,"editLockOwner","editLockUntil",now)&&data.editLockOwner!==workflowSessionId){holder=data.editLockLabel||"this invoice is being edited on another device";return;}
-    if(lockIsActive(data,"preparationLockOwner","preparationLockUntil",now)&&data.preparationLockOwner!==workflowSessionId){holder=data.preparationLockLabel||"another PC is preparing this invoice";return;}
+    if(lockIsActive(data,"editLockOwner","editLockUntil",now)&&data.editLockOwner!==workflowSessionId){holder=data.editLockLabel||"This invoice is being edited on another device";return;}
+    if(lockIsActive(data,"preparationLockOwner","preparationLockUntil",now)&&data.preparationLockOwner!==workflowSessionId){holder=data.preparationLockLabel||"This invoice is being prepared on another device";return;}
     transaction.update(ref,{preparationLockOwner:workflowSessionId,preparationLockLabel:"This invoice is being prepared",preparationLockUntil:now+WORKFLOW_LOCK_TTL_MS,preparationLockUpdatedAt:now});acquired=true;
   });
-  if(!acquired)return {ok:false,holder};
+  if(!acquired)return {ok:false,holder,mode:holder.toLowerCase().includes("edit")?"edit":"preparation"};
   preparationLockLostNotified=false;clearInterval(preparationHeartbeat);
   preparationHeartbeat=setInterval(async()=>{
     try{const owned=await cloudDb.runTransaction(async transaction=>{const snap=await transaction.get(ref);if(!snap.exists||snap.data().preparationLockOwner!==workflowSessionId)return false;const now=Date.now();transaction.update(ref,{preparationLockUntil:now+WORKFLOW_LOCK_TTL_MS,preparationLockUpdatedAt:now});return true;});if(!owned&&preparingInvoiceNumber===number&&!preparationLockLostNotified){preparationLockLostNotified=true;alert("The shared Preparation lock was lost. This Preparation session will be closed to prevent conflicting work.");showTab("pending");}}
@@ -1779,7 +1779,7 @@ async function editInvoice(number){
   try{
     if(preparationReleaseInvoiceNumber===number)await preparationReleasePromise;
     const lock=await acquireEditLock(number);
-    if(!lock.ok){alert("This invoice is currently being prepared on another device. Editing is blocked until Preparation for this invoice is closed.");return;}
+    if(!lock.ok){alert(lock.mode==="edit"?"This invoice is being edited on another device. Close Edit for this invoice before opening it here.":"This invoice is being prepared on another device. Close Preparation for this invoice before editing.");return;}
   }catch(error){alert("Could not acquire the shared Edit lock. No changes were opened. Please check the live database connection and try again.");console.error(error);return;}
   editingInvoiceNumber=number;
   branchAutoLineSku="";
@@ -1888,7 +1888,7 @@ async function startPrepare(number){
   const invoice=invoices.find(i=>i.number===number);if(!invoice)return;
   try{
     const lock=await acquirePreparationLock(number);
-    if(!lock.ok){alert(lock.holder==="an active Edit session"||lock.holder==="An invoice is being edited"?"This invoice is currently open in Edit mode on another device. Close Edit for this invoice before opening Preparation.":"This invoice is already being prepared on another device. Close Preparation for this invoice before opening it here.");return;}
+    if(!lock.ok){alert(lock.mode==="edit"?"This invoice is being edited on another device. Close Edit for this invoice before opening Preparation.":"This invoice is being prepared on another device. Close Preparation for this invoice before opening it here.");return;}
   }catch(error){alert("Could not lock this order for preparation. Please check the live database connection and try again.");console.error(error);return;}
   preparingInvoiceNumber=number;prepareRows=[{item:null,query:"",quantity:"",confirmed:false}];
   $("prepareTitle").textContent="Prepare Order – "+number;
