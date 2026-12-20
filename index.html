@@ -324,7 +324,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
     <input id="invoicesDashboardSearch" type="search" placeholder="Search invoice no." aria-label="Search Invoice List">
     <button class="primary-btn dashboard-search-btn" type="button" data-search-stage="invoices">Search</button>
     <button class="secondary-btn dashboard-clear-btn" type="button" data-clear-stage="invoices">Clear Filter</button>
-    <button id="exportInvoiceListBtn" class="primary-btn" type="button" style="margin-left:auto">Export Data</button>
+    <button id="exportInvoiceListBtn" class="secondary-btn dashboard-clear-btn" type="button" style="margin-left:auto">Export Data</button>
   </div>
   <div class="table-wrap"><table class="invoice-table"><thead><tr>
     <th>Invoice No.</th><th>Date</th><th>Salesman</th><th>Customer Name</th><th>Customer Number</th><th>Channel Source</th><th>Customer Reference</th><th>Area Name</th><th>Items</th><th>Total Amount</th><th>Status</th><th>Driver</th><th class="action-heading">Actions</th>
@@ -680,13 +680,14 @@ function activateEmergencyLocalMode(){
   }catch(error){alert("Could not activate Emergency Local Mode: "+(error.message||error));}
 }
 function invoiceExportRows(source){
-  const headers=["Date","Time","Invoice no.","Salesman","Customer Name","Customer Number","Channel source","Customer reference","Area Name","Total Amount","Driver Name","Order Status"];
+  const headers=["Date","Time","Invoice no.","Salesman","Customer Name","Customer Number","Channel source","Customer reference","Area Name","Item Name","Total Amount","Driver Name","Order Status"];
   const rows=(source||[]).map(invoice=>{
     const dt=new Date(invoice.createdAt||invoice.date||"");
     const valid=!Number.isNaN(dt.getTime());
     const date=valid?[String(dt.getDate()).padStart(2,"0"),String(dt.getMonth()+1).padStart(2,"0"),dt.getFullYear()].join("/"):String(invoice.date||"");
     const time=valid?dt.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}):String(invoice.time||"");
-    return [date,time,invoice.number||"",invoice.salesman||"",invoice.customerName||"",invoice.customerNumber||"",invoice.channelSource||"",invoice.customerReference||"",invoice.areaName||"",Number(invoice.total||0),invoice.driverName||"",statusLabel(invoice.status||"pending")];
+    const itemNames=(invoice.lines||invoice.items||[]).map(line=>line.name||line.itemName||line.item?.name||"").filter(Boolean).join("\n");
+    return [date,time,invoice.number||"",invoice.salesman||"",invoice.customerName||"",invoice.customerNumber||"",invoice.channelSource||"",invoice.customerReference||"",invoice.areaName||"",itemNames,Number(invoice.total||0),invoice.driverName||"",statusLabel(invoice.status||"pending")];
   });
   return {headers,rows};
 }
@@ -694,11 +695,13 @@ function exportInvoicesToExcel(source,filename){
   const {headers,rows}=invoiceExportRows(source);
   if(typeof XLSX!=="undefined"&&XLSX.utils&&XLSX.writeFile){
     const sheet=XLSX.utils.aoa_to_sheet([headers,...rows]);
-    sheet["!cols"]=[{wch:13},{wch:12},{wch:20},{wch:22},{wch:26},{wch:18},{wch:20},{wch:24},{wch:20},{wch:16},{wch:22},{wch:22}];
+    sheet["!cols"]=[{wch:13},{wch:12},{wch:20},{wch:22},{wch:26},{wch:18},{wch:20},{wch:24},{wch:20},{wch:30},{wch:16},{wch:22},{wch:22}];
+    sheet["!rows"]=[{hpt:24},...rows.map(row=>({hpt:Math.max(20,(String(row[9]||"").split("\n").length)*18)}))];
+    for(let r=1;r<=rows.length;r++){const cell=sheet[XLSX.utils.encode_cell({r,c:9})];if(cell)cell.s={alignment:{vertical:"top",wrapText:true}};}
     const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"Invoice Data");
     XLSX.writeFile(book,filename.replace(/\.xls$/i,".xlsx"));
   }else{
-    const table="<table><thead><tr>"+headers.map(h=>"<th>"+escapeHtml(h)+"</th>").join("")+"</tr></thead><tbody>"+rows.map(row=>"<tr>"+row.map(v=>"<td>"+escapeHtml(v)+"</td>").join("")+"</tr>").join("")+"</tbody></table>";
+    const table="<table><thead><tr>"+headers.map(h=>"<th>"+escapeHtml(h)+"</th>").join("")+"</tr></thead><tbody>"+rows.map(row=>"<tr>"+row.map((v,i)=>"<td"+(i===9?" style=\"white-space:pre-line;vertical-align:top\"":"")+">"+escapeHtml(v)+"</td>").join("")+"</tr>").join("")+"</tbody></table>";
     const blob=new Blob(["<html><head><meta charset='UTF-8'></head><body>"+table+"</body></html>"],{type:"application/vnd.ms-excel;charset=utf-8"});
     const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename.replace(/\.xlsx$/i,".xls");document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
