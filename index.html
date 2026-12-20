@@ -757,60 +757,77 @@ async function takeOfflineDataLive(){
     const remote=new Map();serverSnapshot.forEach(doc=>remote.set(doc.id,doc.data()));
     const baselineArray=JSON.parse(localStorage.getItem(EMERGENCY_BASELINE_KEY)||"[]");
     const baseline=new Map((Array.isArray(baselineArray)?baselineArray:[]).map(inv=>[invoiceDocId(inv),normalizeInvoiceForCompare(inv)]));
-    // Assign stable, PC-specific Firestore IDs to all offline-origin invoices.
-    // Their user-facing Local-XXXXX numbers are never changed.
-    invoices.forEach(inv=>{if(/^Local-/i.test(String(inv.number||"")))ensureOfflineInvoiceDocId(inv);});
-    localStorage.setItem(INVOICES_KEY,JSON.stringify(invoices));
-    const local=new Map(invoices.map(inv=>[invoiceDocId(inv),inv]));
-    const writes=[];const conflicts=[];
-    for(const [id,localInvoice] of local){
-      const base=baseline.get(id)||null;
-      const localNorm=normalizeInvoiceForCompare(localInvoice);
+    const localInvoices=invoices.map(inv=>JSON.parse(JSON.stringify(inv)));
+    const localOriginInvoices=localInvoices.filter(inv=>/^Local-/i.test(String(inv.number||"")));
+    const sharedInvoices=localInvoices.filter(inv=>!/^Local-/i.test(String(inv.number||"")));
+    const conflicts=[],syncedChanges=[];
+
+    // First sync edits to existing shared invoices, but never let one conflict
+    // prevent brand-new Local invoices from being uploaded.
+    for(const invoice of sharedInvoices){
+      const id=invoiceDocId(invoice),base=baseline.get(id)||null;
+      const localNorm=normalizeInvoiceForCompare(invoice);
       const localChanged=!base||JSON.stringify(localNorm)!==JSON.stringify(base);
       if(!localChanged)continue;
-      const remoteInvoice=remote.get(id)||null;
-      const remoteNorm=normalizeInvoiceForCompare(remoteInvoice);
+      const remoteInvoice=remote.get(id)||null,remoteNorm=normalizeInvoiceForCompare(remoteInvoice);
       const remoteChanged=base?(!remoteNorm||JSON.stringify(remoteNorm)!==JSON.stringify(base)):!!remoteNorm;
-      if(remoteChanged&&JSON.stringify(remoteNorm)!==JSON.stringify(localNorm)){conflicts.push(localInvoice.number||id);continue;}
-      writes.push([id,localInvoice]);
-    }
-    if(conflicts.length){
-      const preview=conflicts.slice(0,12).join(", ");
-      alert("Some invoices were changed both offline and on another PC. To prevent overwriting newer shared work, these conflicting invoices were not synchronized.\n\nConflicting invoices: "+preview+(conflicts.length>12?" … and "+(conflicts.length-12)+" more":"")+"\n\nExport the offline data and resolve these invoices before trying again.");
-      return;
-    }
-    for(const [id,invoice] of writes){
+      if(remoteChanged&&JSON.stringify(remoteNorm)!==JSON.stringify(localNorm)){conflicts.push(invoice.number||id);continue;}
       const ref=invoiceCollection.doc(id);
       await cloudDb.runTransaction(async transaction=>{
-        const snap=await transaction.get(ref);
-        const currentData=snap.exists?(snap.data()||{}):null;
-        const now=Date.now();
-        if(currentData&&((Number(currentData.editLockUntil||0)>now&&currentData.editLockOwner)||(Number(currentData.preparationLockUntil||0)>now&&currentData.preparationLockOwner))){
-          const lockError=new Error("Invoice "+(invoice.number||id)+" is currently locked by another PC. Wait until that invoice is free, then retry synchronization.");
-          lockError.code="offline-sync-locked";throw lockError;
-        }
+        const snap=await transaction.get(ref),currentData=snap.exists?(snap.data()||{}):null,now=Date.now();
+        if(currentData&&((Number(currentData.editLockUntil||0)>now&&currentData.editLockOwner)||(Number(currentData.preparationLockUntil||0)>now&&currentData.preparationLockOwner)))throw new Error("Invoice "+(invoice.number||id)+" is currently locked by another PC. It was not synchronized.");
         const current=currentData?normalizeInvoiceForCompare(currentData):null;
-        const base=baseline.get(id)||null;
-        const localNorm=normalizeInvoiceForCompare(invoice);
-        const remoteChanged=base?(!current||JSON.stringify(current)!==JSON.stringify(base)):!!current;
-        if(remoteChanged&&JSON.stringify(current)!==JSON.stringify(localNorm)){
-          const conflictError=new Error("Invoice "+(invoice.number||id)+" was changed on another PC during synchronization. No newer shared data was overwritten.");
-          conflictError.code="offline-sync-conflict";throw conflictError;
-        }
+        const currentChanged=base?(!current||JSON.stringify(current)!==JSON.stringify(base)):!!current;
+        if(currentChanged&&JSON.stringify(current)!==JSON.stringify(localNorm))throw new Error("Invoice "+(invoice.number||id)+" changed on another PC during synchronization. It was not overwritten.");
         const value=JSON.parse(JSON.stringify(invoice));
         ["editLockOwner","editLockLabel","editLockUntil","editLockUpdatedAt","preparationLockOwner","preparationLockLabel","preparationLockUntil","preparationLockUpdatedAt"].forEach(key=>delete value[key]);
         transaction.set(ref,value,{merge:true});
       });
     }
+
+    // Promote each Local invoice to a globally unique official INV number.
+    // The metadata counter and invoice creation are committed atomically so
+    // simultaneous PCs cannot receive the same number.
+    for(const localInvoice of localOriginInvoices){
+      const originalLocalNo=String(localInvoice.number||"");
+      const promoted=await cloudDb.runTransaction(async transaction=>{
+        const metaSnap=await transaction.get(cloudMetaRef);
+        let serial=Math.max(1,Number(metaSnap.exists?(metaSnap.data()||{}).nextInvoiceSerial:1)||1);
+        let candidate="",candidateRef=null,candidateSnap=null;
+        for(let attempts=0;attempts<1000;attempts++){
+          candidate="INV-"+String(serial).padStart(5,"0");
+          candidateRef=invoiceCollection.doc(candidate.replace(/[^A-Za-z0-9_-]/g,"_"));
+          candidateSnap=await transaction.get(candidateRef);
+          if(!candidateSnap.exists)break;
+          serial++;
+        }
+        if(candidateSnap&&candidateSnap.exists)throw new Error("Could not allocate a unique invoice number for "+originalLocalNo+". Please retry.");
+        const value=JSON.parse(JSON.stringify(localInvoice));
+        value.number=candidate;
+        value.createdOffline=true;
+        value.offlineOriginNumber=value.offlineOriginNumber||originalLocalNo;
+        delete value.cloudDocId;
+        ["editLockOwner","editLockLabel","editLockUntil","editLockUpdatedAt","preparationLockOwner","preparationLockLabel","preparationLockUntil","preparationLockUpdatedAt"].forEach(key=>delete value[key]);
+        transaction.set(cloudMetaRef,{initialized:true,nextInvoiceSerial:serial+1},{merge:true});
+        transaction.set(candidateRef,value);
+        return {oldNumber:originalLocalNo,newNumber:candidate,invoice:value};
+      });
+      syncedChanges.push(promoted);
+    }
+
     const refreshed=await invoiceCollection.get({source:"server"});
     const latest=[];refreshed.forEach(doc=>latest.push(doc.data()));
     localStorage.setItem(INVOICES_KEY,JSON.stringify(latest));
     localStorage.removeItem(EMERGENCY_MODE_KEY);localStorage.removeItem(EMERGENCY_BASELINE_KEY);localStorage.removeItem(EMERGENCY_BACKUP_KEY);localStorage.removeItem(EMERGENCY_EXPORTED_KEY);localStorage.removeItem(SERIAL_KEY);
-    alert("Offline data synchronized successfully. The shared invoice list is now updated for all connected PCs.");
+    const mapping=syncedChanges.map(x=>x.oldNumber+"  →  "+x.newNumber).join("\n");
+    let message="Offline data synchronized successfully. The shared invoice list is now updated for all connected PCs.";
+    if(syncedChanges.length)message+="\n\nOffline invoices converted:\n"+mapping;
+    if(conflicts.length)message+="\n\nThese existing shared invoices had conflicting edits and were NOT synchronized:\n"+conflicts.join(", ")+"\n\nTheir online versions were kept safe. Resolve these separately.";
+    alert(message);
     location.reload();
   }catch(error){
     console.error("Offline-to-live synchronization failed:",error);
-    alert("Could not complete synchronization. Your offline data remains saved on this PC. Some non-conflicting invoices may already have synchronized, so you can safely retry after resolving any conflict.\n\n"+(error.message||error));
+    alert("Could not complete synchronization. Your offline data remains saved on this PC. Any invoices already synchronized remain safely in the shared database. You can retry.\n\n"+(error.message||error));
   }finally{button.disabled=false;button.textContent="Take This Offline Data Live";}
 }
 function goLiveWithoutOfflineData(){
@@ -1857,8 +1874,9 @@ function bindWorkflowActions(tbody){
 }
 function invoiceRow(invoice,stage,showStatus=false){
   const n=escapeHtml(invoice.number);
+  const offlineBadge=invoice.createdOffline?` <span title="Originally created offline" style="display:inline-block;margin-left:5px;padding:2px 6px;border-radius:10px;background:#fff0d6;color:#9a5700;font-size:10px;font-weight:800;vertical-align:middle">OFFLINE</span>`:"";
   return `<tr>
-    <td><button class="invoice-link" type="button" data-invoice="${n}">${n}</button></td>
+    <td><button class="invoice-link" type="button" data-invoice="${n}">${n}</button>${offlineBadge}</td>
     <td>${escapeHtml(formatDate(invoice.createdAt))}</td>
     <td>${escapeHtml(invoice.salesman||"—")}</td>
     <td>${escapeHtml(invoice.customerName||"—")}</td>
