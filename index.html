@@ -617,7 +617,25 @@ function setCloudStatus(message,isError=false){
   const el=$("cloudStatus");if(!el)return;
   el.textContent=message;el.classList.toggle("error",!!isError);
 }
-function invoiceDocId(invoice){return String(invoice.number||"").replace(/[^A-Za-z0-9_-]/g,"_");}
+function getLocalDeviceId(){
+  let id=localStorage.getItem(LOCAL_DEVICE_KEY);
+  if(!id){id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID().replace(/-/g,"").slice(0,16):("pc"+Date.now().toString(36)+Math.random().toString(36).slice(2,8));localStorage.setItem(LOCAL_DEVICE_KEY,id);}
+  return id;
+}
+function ensureOfflineInvoiceDocId(invoice){
+  if(!invoice)return "";
+  if(invoice.cloudDocId)return String(invoice.cloudDocId);
+  const number=String(invoice.number||"");
+  if(!/^Local-/i.test(number))return number.replace(/[^A-Za-z0-9_-]/g,"_");
+  // Keep the visible Local-XXXXX invoice number unchanged, but give the Firestore
+  // document a device-specific ID so it cannot collide with Inv-XXXXX or another PC.
+  invoice.cloudDocId="offline_"+getLocalDeviceId()+"_"+number.replace(/[^A-Za-z0-9_-]/g,"_");
+  return invoice.cloudDocId;
+}
+function invoiceDocId(invoice){
+  if(invoice&&invoice.cloudDocId)return String(invoice.cloudDocId);
+  return String(invoice&&invoice.number||"").replace(/[^A-Za-z0-9_-]/g,"_");
+}
 function renderAllInvoiceViews(){
   updateInvoiceCount();updateWorkflowCounts();renderInvoiceList();
   ["pending","partial","ready","under","completed","cancelled"].forEach(renderStatusList);
@@ -739,6 +757,10 @@ async function takeOfflineDataLive(){
     const remote=new Map();serverSnapshot.forEach(doc=>remote.set(doc.id,doc.data()));
     const baselineArray=JSON.parse(localStorage.getItem(EMERGENCY_BASELINE_KEY)||"[]");
     const baseline=new Map((Array.isArray(baselineArray)?baselineArray:[]).map(inv=>[invoiceDocId(inv),normalizeInvoiceForCompare(inv)]));
+    // Assign stable, PC-specific Firestore IDs to all offline-origin invoices.
+    // Their user-facing Local-XXXXX numbers are never changed.
+    invoices.forEach(inv=>{if(/^Local-/i.test(String(inv.number||"")))ensureOfflineInvoiceDocId(inv);});
+    localStorage.setItem(INVOICES_KEY,JSON.stringify(invoices));
     const local=new Map(invoices.map(inv=>[invoiceDocId(inv),inv]));
     const writes=[];const conflicts=[];
     for(const [id,localInvoice] of local){
@@ -1752,6 +1774,7 @@ async function createInvoice(){
         ...buildManualPriceTransactions([],lines,new Date().toISOString())
       ]
     };
+    if(localEmergencyMode)ensureOfflineInvoiceDocId(invoice);
     invoices.unshift(invoice);
     try{await saveInvoices();}catch(error){invoices.shift();console.error(error);return;}
     alert("Invoice "+invoice.number+" created successfully. It is now in Pending.");
@@ -1971,7 +1994,10 @@ function updateWorkflowCounts(){
 async function saveAndRefresh(){await saveInvoices();renderAllInvoiceViews();}
 // Per-invoice workflow lock. Edit and Preparation locks live on the same invoice
 // document, so activity on one invoice never blocks a different invoice.
-function preparationLockRef(number){return invoiceCollection.doc(invoiceDocId({number}));}
+function preparationLockRef(number){
+  const matching=invoices.find(invoice=>String(invoice.number)===String(number));
+  return invoiceCollection.doc(matching?invoiceDocId(matching):invoiceDocId({number}));
+}
 function lockIsActive(data,ownerField,untilField,now=Date.now()){
   return !!data&&Number(data[untilField]||0)>now&&!!data[ownerField];
 }
@@ -2393,6 +2419,11 @@ td{font-size:11px;font-weight:900;color:#000!important;padding:6px 1px;vertical-
 .search-input.fixed-sku{background:#eef7f3!important;border:1.5px solid #178267!important;color:#145b49!important;font-weight:850;cursor:not-allowed;letter-spacing:.02em}
 .search-input.pending-sku{background:#fffdf5!important;border-color:#e5b94d!important;color:#75520a!important;font-weight:800;cursor:text}
 .search-input.pending-sku:focus{background:#fff!important}
+
+/* Uniform compact invoice search row across every workflow tab. */
+.dashboard-search{box-sizing:border-box!important;display:flex;align-items:center!important;gap:6px!important;padding:7px 9px!important;margin:0 0 11px!important;min-height:44px!important;height:44px!important;}
+.dashboard-search input{box-sizing:border-box!important;height:30px!important;min-height:30px!important;padding:6px 9px!important;font-size:12px!important;line-height:18px!important;}
+.dashboard-search .primary-btn,.dashboard-search .secondary-btn{box-sizing:border-box!important;height:30px!important;min-height:30px!important;padding:6px 11px!important;font-size:11px!important;line-height:16px!important;}
 </style>
 </head>
 <body>
