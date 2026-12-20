@@ -72,7 +72,7 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 .dashboard-search input{width:min(330px,100%);padding:9px 11px;border:1px solid #cbd8d2;border-radius:8px;font-size:13px;outline:none}
 .dashboard-search input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(23,107,91,.1)}
 .dashboard-search .primary-btn,.dashboard-search .secondary-btn{padding:9px 14px;font-size:12px}
-.invoice-list-search{padding:7px 9px;gap:6px;margin-bottom:11px;min-height:0}.invoice-list-search input{padding:6px 9px;min-height:30px;font-size:12px}.invoice-list-search .primary-btn,.invoice-list-search .secondary-btn{padding:6px 11px;font-size:11px;line-height:1.2;min-height:30px}
+.dashboard-search{padding:7px 9px!important;gap:6px!important;margin-bottom:11px!important;min-height:0!important}.dashboard-search input{padding:6px 9px!important;min-height:30px!important;height:30px!important;font-size:12px!important}.dashboard-search .primary-btn,.dashboard-search .secondary-btn{padding:6px 11px!important;font-size:11px!important;line-height:1.2!important;min-height:30px!important;height:30px!important}
 
 .invoice-table{min-width:900px}
 .invoice-link{color:var(--primary);font-weight:700;text-decoration:underline;cursor:pointer;background:none;border:0;padding:0;font-size:inherit}
@@ -503,7 +503,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script>
 "use strict";
 
@@ -610,6 +610,7 @@ let cloudWriteQueue=Promise.resolve();
 let cloudConnectPromise=null;
 let cloudRetryTimer=null;
 let connectionGateTimer=null;
+let connectionGateStartedAt=0;
 let liveHeartbeatTimer=null;
 let localEmergencyDirty=false;
 function setCloudStatus(message,isError=false){
@@ -627,19 +628,26 @@ function showConnectionGate(message="Waiting for a confirmed connection to the s
   gate.style.display="flex";
   $("connectionGateTitle").textContent="Connecting to Live Sync";
   $("connectionGateMessage").textContent=message;
-  $("enterEmergencyLocalBtn").style.display="none";
   $("emergencyReturnActions").style.display="none";
   $("connectionGateFoot").textContent="The application stays locked until Firebase Live Sync is confirmed.";
-  if(!connectionGateTimer)connectionGateTimer=setTimeout(()=>{
-    if(liveConnected||localEmergencyMode)return;
+  if(!connectionGateStartedAt)connectionGateStartedAt=Date.now();
+  const elapsed=Date.now()-connectionGateStartedAt;
+  if(elapsed>=30000){
     $("connectionGateTitle").textContent="Live Sync Is Unavailable";
     $("connectionGateMessage").textContent="The shared Firebase database has not connected after 30 seconds. You can enter Offline Mode on this PC and continue using its locally saved data. This PC will work independently until Live Sync returns.";
     $("enterEmergencyLocalBtn").textContent="Offline Mode (Local Host)";
     $("enterEmergencyLocalBtn").style.display="inline-block";
-    $("connectionGateFoot").textContent="Offline changes stay on this PC/browser only and will NOT appear on other PCs. Live Sync will keep reconnecting in the background.";
-  },30000);
+    $("connectionGateFoot").textContent="Offline changes stay on this PC/browser only and will NOT appear on other PCs. Live Sync keeps retrying every 4 seconds.";
+  }else if(!connectionGateTimer){
+    connectionGateTimer=setTimeout(()=>{
+      connectionGateTimer=null;
+      if(liveConnected||localEmergencyMode)return;
+      // Keep the gate and Offline button visible until a server-confirmed Live Sync succeeds.
+      showConnectionGate(message);
+    },30000-elapsed);
+  }
 }
-function hideConnectionGate(){clearTimeout(connectionGateTimer);connectionGateTimer=null;const gate=$("connectionGate");if(gate)gate.style.display="none";}
+function hideConnectionGate(){clearTimeout(connectionGateTimer);connectionGateTimer=null;connectionGateStartedAt=0;const gate=$("connectionGate");if(gate)gate.style.display="none";$("enterEmergencyLocalBtn").style.display="none";}
 function showEmergencyReturnGate(){
   const gate=$("connectionGate");if(!gate)return;
   gate.style.display="flex";
@@ -697,14 +705,18 @@ function exportInvoicesToExcel(source,filename){
   if(typeof XLSX!=="undefined"&&XLSX.utils&&XLSX.writeFile){
     const sheet=XLSX.utils.aoa_to_sheet([headers,...rows]);
     sheet["!cols"]=[{wch:13},{wch:12},{wch:20},{wch:22},{wch:26},{wch:18},{wch:20},{wch:24},{wch:20},{wch:30},{wch:16},{wch:32},{wch:22},{wch:22}];
-    sheet["!rows"]=[{hpt:24},...rows.map(row=>({hpt:Math.max(20,(String(row[9]||"").split("\n").length)*18)}))];
+    sheet["!rows"]=[{hpt:28},...rows.map(row=>({hpt:Math.max(22,(String(row[9]||"").split("\n").length)*18)}))];
     sheet["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:headers.length-1}})};
     sheet["!freeze"]={xSplit:0,ySplit:1,topLeftCell:"A2",activePane:"bottomLeft",state:"frozen"};
-    for(let r=1;r<=rows.length;r++){const cell=sheet[XLSX.utils.encode_cell({r,c:9})];if(cell)cell.s={alignment:{vertical:"top",wrapText:true}};}
+    const lastRow=rows.length,lastCol=headers.length-1;
+    for(let r=0;r<=lastRow;r++)for(let c=0;c<=lastCol;c++){
+      const address=XLSX.utils.encode_cell({r,c});const cell=sheet[address];if(!cell)continue;
+      cell.s={alignment:{horizontal:"center",vertical:"center",wrapText:true},...(r===0?{font:{bold:true,color:{rgb:"FFFFFFFF"}},fill:{patternType:"solid",fgColor:{rgb:"FF087F70"}},border:{bottom:{style:"medium",color:{rgb:"FF075B55"}}}}:{})};
+    }
     const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"Invoice Data");
     XLSX.writeFile(book,filename.replace(/\.xls$/i,".xlsx"));
   }else{
-    const table="<table><thead><tr>"+headers.map(h=>"<th>"+escapeHtml(h)+"</th>").join("")+"</tr></thead><tbody>"+rows.map(row=>"<tr>"+row.map((v,i)=>"<td"+(i===9?" style=\"white-space:pre-line;vertical-align:top\"":"")+">"+escapeHtml(v)+"</td>").join("")+"</tr>").join("")+"</tbody></table>";
+    const table="<table style=\"border-collapse:collapse\"><thead><tr>"+headers.map(h=>"<th style=\"background:#087f70;color:#fff;font-weight:bold;text-align:center;vertical-align:middle;padding:8px;border:1px solid #075b55\">"+escapeHtml(h)+"</th>").join("")+"</tr></thead><tbody>"+rows.map(row=>"<tr>"+row.map((v,i)=>"<td style=\"text-align:center;vertical-align:middle;padding:7px;border:1px solid #d5dfda;"+(i===9?"white-space:pre-line;":"")+"\">"+escapeHtml(v)+"</td>").join("")+"</tr>").join("")+"</tbody></table>";
     const blob=new Blob(["<html><head><meta charset='UTF-8'></head><body>"+table+"</body></html>"],{type:"application/vnd.ms-excel;charset=utf-8"});
     const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename.replace(/\.xlsx$/i,".xls");document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
@@ -805,7 +817,7 @@ function markLiveDisconnected(message){
 }
 function scheduleCloudRetry(){
   if(cloudRetryTimer)return;
-  cloudRetryTimer=setTimeout(()=>{cloudRetryTimer=null;startCloudSync();},5000);
+  cloudRetryTimer=setTimeout(()=>{cloudRetryTimer=null;startCloudSync();},4000);
 }
 async function startCloudSync(){
   if(cloudConnectPromise)return cloudConnectPromise;
@@ -826,11 +838,11 @@ async function startCloudSync(){
       });
       if(cloudUnsubscribe){cloudUnsubscribe();cloudUnsubscribe=null;}
       cloudUnsubscribe=invoiceCollection.onSnapshot({includeMetadataChanges:true},snapshot=>{
-        if(snapshot.metadata&&snapshot.metadata.fromCache){if(!liveConnected&&!localEmergencyMode)setCloudStatus("Connecting to shared database…");return;}
+        if(snapshot.metadata&&snapshot.metadata.fromCache){if(!liveConnected&&!localEmergencyMode)setCloudStatus("Connecting to shared database…");if(!liveConnected)scheduleCloudRetry();return;}
+        const incoming=new Map();snapshot.forEach(doc=>incoming.set(doc.id,doc.data()));
         liveConnected=true;
         if(localEmergencyMode){latestLiveInvoices=new Map(incoming);cloudReady=false;setCloudStatus("Firebase available — choose how to handle offline data",true);updateEmergencyBanner();return;}
         cloudReady=true;
-        const incoming=new Map();snapshot.forEach(doc=>incoming.set(doc.id,doc.data()));
         latestLiveInvoices=new Map(incoming);
         const merged=new Map(incoming);
         const pendingLocal=new Map(invoices.map(invoice=>[invoiceDocId(invoice),invoice]));
@@ -845,7 +857,7 @@ async function startCloudSync(){
           if(!liveConnected)return;
           try{await cloudMetaRef.get({source:"server"});}
           catch(error){console.warn("Firebase live heartbeat failed:",error);markLiveDisconnected("Live Sync could not be verified with the Firebase server. The application is locked while it reconnects.");}
-        },12000);
+        },4000);
       }
     }catch(error){
       console.error("Firebase initialization failed:",error);
@@ -898,12 +910,9 @@ function saveInvoices(){
 }
 async function nextInvoiceNumber(){
   if(localEmergencyMode){
-    const max=invoices.reduce((n,invoice)=>Math.max(n,Number(String(invoice.number||"").split("-").pop())||0),0);
-    const stored=Number(localStorage.getItem(SERIAL_KEY)||0)||0;
-    const serial=Math.max(max+1,stored||1);localStorage.setItem(SERIAL_KEY,String(serial+1));
-    let deviceId=localStorage.getItem(LOCAL_DEVICE_KEY);
-    if(!deviceId){deviceId=(window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)).replace(/-/g,"").slice(0,6).toUpperCase();localStorage.setItem(LOCAL_DEVICE_KEY,deviceId);}
-    return "LOCAL-"+deviceId+"-"+String(serial).padStart(5,"0");
+    const maxLocal=invoices.reduce((n,invoice)=>{const match=String(invoice.number||"").match(/^Local-(\d+)$/i);return Math.max(n,match?Number(match[1])||0:0);},0);
+    const serial=maxLocal+1;localStorage.setItem(SERIAL_KEY,String(serial+1));
+    return "Local-"+String(serial).padStart(5,"0");
   }
   if(!cloudReady)throw new Error("The shared database is not connected yet.");
   let serial;
