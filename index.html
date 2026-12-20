@@ -229,19 +229,26 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 </head>
 <body>
 <style>
-#branchChooser{position:fixed;inset:0;z-index:100000;background:linear-gradient(135deg,#102d27,#1b4a3e);display:flex;align-items:center;justify-content:center;padding:24px;font-family:Arial,sans-serif}
-.branch-chooser-inner{width:min(900px,100%);text-align:center;color:#fff}
-.branch-chooser-kicker{font-size:11px;letter-spacing:2.5px;text-transform:uppercase;color:#a9d6c5;font-weight:800;margin-bottom:12px}
-.branch-chooser-inner h1{font-size:clamp(27px,4vw,40px);margin:0 0 10px;color:#fff}
-.branch-chooser-inner p{color:#d0e5dc;margin:0 0 30px;font-size:15px}
-.branch-choice-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.branch-choice{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.09);color:#fff;border-radius:18px;padding:24px 14px;min-height:130px;cursor:pointer;transition:.18s;box-shadow:0 10px 30px rgba(0,0,0,.12)}
-.branch-choice:hover{background:rgba(255,255,255,.17);transform:translateY(-3px);border-color:#9bd7bd}
-.branch-choice .branch-symbol{display:flex;width:42px;height:42px;border-radius:13px;background:#d9f2e6;color:#155642;align-items:center;justify-content:center;font-weight:900;margin:0 auto 13px;font-size:14px}
-.branch-choice strong{font-size:17px;display:block}
-.branch-choice small{display:block;color:#bcd8cc;margin-top:6px;font-size:11px}
+#branchChooser{position:fixed;inset:0;z-index:100000;background:radial-gradient(circle at 12% 8%,rgba(210,239,225,.95),transparent 32%),linear-gradient(135deg,#f4f8f5 0%,#e7f0eb 52%,#f8faf8 100%);display:flex;align-items:center;justify-content:center;padding:30px 22px;font-family:Arial,sans-serif;overflow-y:auto}
+.branch-chooser-inner{width:min(1060px,100%);text-align:center;color:#183b30;padding:18px 0}
+.branch-chooser-kicker{display:inline-flex;align-items:center;gap:9px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#28745b;font-weight:800;margin-bottom:17px;padding:9px 14px;border:1px solid #cfe3d7;border-radius:30px;background:rgba(255,255,255,.72)}
+.branch-chooser-kicker:before{content:"";width:8px;height:8px;border-radius:50%;background:#2e9a70;box-shadow:0 0 0 4px #dff2e8}
+.branch-chooser-inner h1{font-size:clamp(30px,4vw,43px);letter-spacing:-1.2px;margin:0 0 11px;color:#173b30;font-weight:800}
+.branch-chooser-inner p{color:#61776d;margin:0 0 36px;font-size:15px;line-height:1.6}
+.branch-choice-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.branch-choice{position:relative;display:flex;align-items:center;gap:17px;text-align:left;border:1px solid #dce8e0;background:rgba(255,255,255,.94);color:#183b30;border-radius:20px;padding:22px 23px;min-height:112px;cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s;box-shadow:0 8px 24px rgba(25,65,48,.07);overflow:hidden}
+.branch-choice:before{content:"";position:absolute;left:0;top:18px;bottom:18px;width:4px;border-radius:0 4px 4px 0;background:#55a984;opacity:.85}
+.branch-choice:hover{transform:translateY(-4px);border-color:#9bcdb4;box-shadow:0 16px 34px rgba(25,65,48,.14);background:#fff}
+.branch-choice .branch-symbol{flex:0 0 52px;display:flex;width:52px;height:52px;border-radius:16px;background:linear-gradient(145deg,#e8f6ee,#d5ebdf);color:#267452;align-items:center;justify-content:center;margin:0;font-size:0}
+.branch-choice .branch-symbol svg{width:25px;height:25px;display:block}
+.branch-choice .branch-copy{min-width:0;flex:1}
+.branch-choice strong{font-size:18px;line-height:1.25;display:block;color:#1d4234;font-weight:800}
+.branch-choice small{display:block;color:#82938a;margin-top:6px;font-size:11px;letter-spacing:.35px}
+.branch-choice .branch-arrow{font-size:23px;color:#8ca99a;transition:transform .2s,color .2s}
+.branch-choice:hover .branch-arrow{transform:translateX(4px);color:#287b59}
 #switchBranchBtn{display:none;white-space:nowrap}
-@media(max-width:650px){.branch-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.branch-choice{padding:19px 10px;min-height:116px}}
+@media(max-width:760px){.branch-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.branch-choice{padding:18px 16px;min-height:100px;gap:12px}.branch-choice .branch-symbol{flex-basis:44px;width:44px;height:44px;border-radius:13px}.branch-choice strong{font-size:16px}}
+@media(max-width:480px){#branchChooser{padding:18px 14px}.branch-choice-grid{grid-template-columns:1fr;gap:11px}.branch-choice{min-height:88px}.branch-chooser-inner p{margin-bottom:24px}}
 </style>
 <div id="branchChooser" aria-label="Choose pharmacy branch">
  <div class="branch-chooser-inner">
@@ -561,7 +568,7 @@ let EMERGENCY_BACKUP_KEY="";
 let EMERGENCY_EXPORTED_KEY="";
 let EMERGENCY_BASELINE_KEY="";
 let activeBranch=null;
-const APP_BRANCHES=[{id:"sama",name:"Sama",short:"SA"},{id:"bateen2",name:"Bateen 2",short:"B2"},{id:"noud",name:"Noud",short:"NO"},{id:"falaj2",name:"Falaj 2",short:"F2"},{id:"umghaffa",name:"Um Ghaffa",short:"UG"},{id:"yahar2",name:"Yahar 2",short:"Y2"}];
+const APP_BRANCHES=[{id:"sama",name:"Sama"},{id:"bateen2",name:"Bateen 2"},{id:"noud",name:"Noud"},{id:"falaj2",name:"Falaj 2"},{id:"umghaffa",name:"Um Ghaffa"},{id:"yahar2",name:"Yahar 2"}];
 const LOCAL_DEVICE_KEY="pharmacyPlanB_localDeviceId_v1";
 const REFERRAL_BRANCHES=[
 ["ALC","16-03-027"],["Al Ain Main","16-03-022"],["Al Dhaher","16-03-023"],["Ain Mall","16-03-026"],["Arabian","16-03-029"],["Asharej","16-03-030"],["Bateen 1","16-03-031"],["Bateen 2","16-03-091"],["Bawadi","16-03-032"],["City Center","16-03-034"],["COOP","16-03-035"],["Elegance","16-03-039"],["Falaj Hazza 1","16-03-041"],["Falaj Hazza 2","16-03-083"],["Farabi","16-03-092"],["Foah","16-03-042"],["Grand","16-03-043"],["HBZ","16-03-044"],["Heart","16-03-046"],["Jimi Mall","16-03-047"],["Jimi Square","16-03-048"],["Khaldiya","16-03-049"],["Makani","16-03-051"],["Mnaizlah","16-03-053"],["Modern","16-03-084"],["National","16-03-056"],["New Al Ain","16-03-057"],["Noud","16-03-025"],["Oasis","16-03-058"],["Rawdah","16-03-061"],["Salamat","16-03-065"],["Sama","16-03-066"],["Shabahat","16-03-067"],["Sofitel","16-03-069"],["Um Ghafa","16-03-054"],["Watah","16-03-082"],["Yahar 1","16-03-074"],["Yahar 2","16-03-073"],["Zakher 1","16-03-076"],["Zakher 2","16-03-090"]
@@ -2847,7 +2854,8 @@ function setBranchStorageKeys(branch){
 }
 function renderBranchChooser(){
   const grid=$("branchChoiceGrid");
-  grid.innerHTML=APP_BRANCHES.map(branch=>`<button class="branch-choice" type="button" data-branch="${branch.id}"><span class="branch-symbol">${branch.short}</span><strong>${escapeHtml(branch.name)}</strong><small>Open branch workspace</small></button>`).join("");
+  const branchIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5h17M5.5 20V7.5L12 4l6.5 3.5V20M9 20v-5h6v5M8.5 9.5h.01M12 9.5h.01M15.5 9.5h.01"/></svg>';
+  grid.innerHTML=APP_BRANCHES.map(branch=>`<button class="branch-choice" type="button" data-branch="${branch.id}"><span class="branch-symbol">${branchIcon}</span><span class="branch-copy"><strong>${escapeHtml(branch.name)}</strong><small>OPEN BRANCH WORKSPACE</small></span><span class="branch-arrow" aria-hidden="true">›</span></button>`).join("");
   grid.querySelectorAll("[data-branch]").forEach(button=>button.addEventListener("click",()=>activateBranch(button.dataset.branch)));
 }
 async function activateBranch(branchId){
