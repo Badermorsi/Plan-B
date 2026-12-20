@@ -72,6 +72,7 @@ td{padding:10px;border-bottom:1px solid #edf1ef;vertical-align:middle}
 .dashboard-search input{width:min(330px,100%);padding:9px 11px;border:1px solid #cbd8d2;border-radius:8px;font-size:13px;outline:none}
 .dashboard-search input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(23,107,91,.1)}
 .dashboard-search .primary-btn,.dashboard-search .secondary-btn{padding:9px 14px;font-size:12px}
+.invoice-list-search{padding:7px 9px;gap:6px;margin-bottom:11px;min-height:0}.invoice-list-search input{padding:6px 9px;min-height:30px;font-size:12px}.invoice-list-search .primary-btn,.invoice-list-search .secondary-btn{padding:6px 11px;font-size:11px;line-height:1.2;min-height:30px}
 
 .invoice-table{min-width:900px}
 .invoice-link{color:var(--primary);font-weight:700;text-decoration:underline;cursor:pointer;background:none;border:0;padding:0;font-size:inherit}
@@ -320,7 +321,7 @@ h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.055em}.subtitle{font-size:1
 </section><section id="invoicesPanel" class="panel active">
 <div class="card">
   <div class="section-heading"><h2>Invoice List</h2><button id="newInvoiceBtn" class="primary-btn" type="button">+ Create Invoice</button></div>
-  <div class="dashboard-search" data-dashboard-search="invoices">
+  <div class="dashboard-search invoice-list-search" data-dashboard-search="invoices">
     <input id="invoicesDashboardSearch" type="search" placeholder="Search invoice no." aria-label="Search Invoice List">
     <button class="primary-btn dashboard-search-btn" type="button" data-search-stage="invoices">Search</button>
     <button class="secondary-btn dashboard-clear-btn" type="button" data-clear-stage="invoices">Clear Filter</button>
@@ -680,14 +681,14 @@ function activateEmergencyLocalMode(){
   }catch(error){alert("Could not activate Emergency Local Mode: "+(error.message||error));}
 }
 function invoiceExportRows(source){
-  const headers=["Date","Time","Invoice no.","Salesman","Customer Name","Customer Number","Channel source","Customer reference","Area Name","Item Name","Total Amount","Driver Name","Order Status"];
+  const headers=["Date","Time","Invoice no.","Salesman","Customer Name","Customer Number","Channel source","Customer reference","Area Name","Item Name","Total Amount","Notes","Driver Name","Order Status"];
   const rows=(source||[]).map(invoice=>{
     const dt=new Date(invoice.createdAt||invoice.date||"");
     const valid=!Number.isNaN(dt.getTime());
     const date=valid?[String(dt.getDate()).padStart(2,"0"),String(dt.getMonth()+1).padStart(2,"0"),dt.getFullYear()].join("/"):String(invoice.date||"");
     const time=valid?dt.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}):String(invoice.time||"");
     const itemNames=(invoice.lines||invoice.items||[]).map(line=>line.name||line.itemName||line.item?.name||"").filter(Boolean).join("\n");
-    return [date,time,invoice.number||"",invoice.salesman||"",invoice.customerName||"",invoice.customerNumber||"",invoice.channelSource||"",invoice.customerReference||"",invoice.areaName||"",itemNames,Number(invoice.total||0),invoice.driverName||"",statusLabel(invoice.status||"pending")];
+    return [date,time,invoice.number||"",invoice.salesman||"",invoice.customerName||"",invoice.customerNumber||"",invoice.channelSource||"",invoice.customerReference||"",invoice.areaName||"",itemNames,Number(invoice.total||0),invoice.notes||"",invoice.driverName||"",statusLabel(invoice.status||"pending")];
   });
   return {headers,rows};
 }
@@ -695,8 +696,10 @@ function exportInvoicesToExcel(source,filename){
   const {headers,rows}=invoiceExportRows(source);
   if(typeof XLSX!=="undefined"&&XLSX.utils&&XLSX.writeFile){
     const sheet=XLSX.utils.aoa_to_sheet([headers,...rows]);
-    sheet["!cols"]=[{wch:13},{wch:12},{wch:20},{wch:22},{wch:26},{wch:18},{wch:20},{wch:24},{wch:20},{wch:30},{wch:16},{wch:22},{wch:22}];
+    sheet["!cols"]=[{wch:13},{wch:12},{wch:20},{wch:22},{wch:26},{wch:18},{wch:20},{wch:24},{wch:20},{wch:30},{wch:16},{wch:32},{wch:22},{wch:22}];
     sheet["!rows"]=[{hpt:24},...rows.map(row=>({hpt:Math.max(20,(String(row[9]||"").split("\n").length)*18)}))];
+    sheet["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:headers.length-1}})};
+    sheet["!freeze"]={xSplit:0,ySplit:1,topLeftCell:"A2",activePane:"bottomLeft",state:"frozen"};
     for(let r=1;r<=rows.length;r++){const cell=sheet[XLSX.utils.encode_cell({r,c:9})];if(cell)cell.s={alignment:{vertical:"top",wrapText:true}};}
     const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"Invoice Data");
     XLSX.writeFile(book,filename.replace(/\.xls$/i,".xlsx"));
@@ -859,7 +862,7 @@ $("returnLiveModeBtn").addEventListener("click",openEmergencyChoices);
 $("exportEmergencyGateBtn").addEventListener("click",exportEmergencyBackup);
 $("takeOfflineDataLiveBtn").addEventListener("click",takeOfflineDataLive);
 $("goLiveWithoutDataBtn").addEventListener("click",goLiveWithoutOfflineData);
-$("exportInvoiceListBtn").addEventListener("click",()=>exportInvoicesToExcel(invoices,"Pharmacy-Plan-B-Invoice-List-"+new Date().toISOString().replace(/[:.]/g,"-")+".xlsx"));
+$("exportInvoiceListBtn").addEventListener("click",()=>{const now=new Date();const stamp=[String(now.getDate()).padStart(2,"0"),String(now.getMonth()+1).padStart(2,"0"),now.getFullYear()].join("-");exportInvoicesToExcel(invoices,"Pharmacy-Plan-B-Invoice-List-"+stamp+".xlsx");});
 if(localEmergencyMode){hideConnectionGate();setCloudStatus("⚠ Offline Mode — not synchronized",true);updateEmergencyBanner();}
 else{showConnectionGate();}
 const pendingCloudIds=new Set();
