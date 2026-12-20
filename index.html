@@ -535,10 +535,15 @@ const cloudAuth=firebase.auth();
 const cloudDb=firebase.firestore();
 const invoiceCollection=cloudDb.collection("invoices");
 const preparationLockCollection=cloudDb.collection("preparationLocks");
-const preparationSessionId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():("prep-"+Date.now()+"-"+Math.random().toString(36).slice(2));
+const workflowSessionId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():("workflow-"+Date.now()+"-"+Math.random().toString(36).slice(2));
+const preparationSessionId=workflowSessionId;
 let preparationHeartbeat=null;
+let editHeartbeat=null;
+let editLockInvoiceNumber=null;
+let editLockLostNotified=false;
+let preparationLockLostNotified=false;
 let preparationReleasePromise=Promise.resolve();
-const PREPARATION_LOCK_TTL_MS=60000;
+const WORKFLOW_LOCK_TTL_MS=90000;
 const cloudMetaRef=cloudDb.collection("metadata").doc("system");
 let cloudReady=false;
 let lastCloudInvoices=new Map();
@@ -596,14 +601,20 @@ async function startCloudSync(){
 const pendingCloudIds=new Set();
 function saveInvoices(){
   if(!cloudReady)return Promise.reject(new Error("The shared database is not connected yet. Please wait for the Live sync connected message."));
-  const current=new Map(invoices.map(invoice=>[invoiceDocId(invoice),JSON.parse(JSON.stringify(invoice))]));
+  const current=new Map(invoices.map(invoice=>{
+    const value=JSON.parse(JSON.stringify(invoice));
+    // Workflow lock fields are owned only by the lock transactions. Normal invoice
+    // saves must never overwrite or resurrect them from a stale local snapshot.
+    ["preparationLockOwner","preparationLockLabel","preparationLockUntil","preparationLockUpdatedAt"].forEach(key=>delete value[key]);
+    return [invoiceDocId(invoice),value];
+  }));
   const changed=[];current.forEach((value,id)=>{if(JSON.stringify(value)!==JSON.stringify(lastCloudInvoices.get(id)))changed.push([id,value]);});
   const removed=[...lastCloudInvoices.keys()].filter(id=>!current.has(id));
   if(!changed.length&&!removed.length)return Promise.resolve(true);
   changed.forEach(([id])=>pendingCloudIds.add(id));removed.forEach(id=>pendingCloudIds.add(id));
   cloudWriteQueue=cloudWriteQueue.catch(()=>{}).then(async()=>{
     const batch=cloudDb.batch();
-    changed.forEach(([id,value])=>batch.set(invoiceCollection.doc(id),value));
+    changed.forEach(([id,value])=>batch.set(invoiceCollection.doc(id),value,{merge:true}));
     removed.forEach(id=>batch.delete(invoiceCollection.doc(id)));
     await batch.commit();
     lastCloudInvoices=current;
@@ -699,6 +710,11 @@ async function loadUnitDatabase(){
   }
 }
 function showTab(tabName){
+  if(editingInvoiceNumber&&tabName!=="create"){
+    const releasingEdit=editingInvoiceNumber;
+    editingInvoiceNumber=null;editingInvoiceOriginal=null;
+    releaseEditLock(releasingEdit).catch(error=>console.warn("Edit lock release failed:",error));
+  }
   if(preparingInvoiceNumber&&tabName!=="prepare"){
     const releasingNumber=preparingInvoiceNumber;
     preparingInvoiceNumber=null;prepareRows=[];
@@ -1320,7 +1336,12 @@ function validateCustomerDetails(){
 }
 
 function resetInvoiceForm(){
-  editingInvoiceNumber=null;editingInvoiceOriginal=null;
+  if(editingInvoiceNumber){
+    const releasingEdit=editingInvoiceNumber;
+    editingInvoiceNumber=null;editingInvoiceOriginal=null;
+    releaseEditLock(releasingEdit).catch(error=>console.warn("Edit lock release failed:",error));
+  }else{editingInvoiceOriginal=null;}
+
   invoiceLines=[createBlankLine()];
   ["customerNumber","customerName","areaName","locationLink","buildingNumber","paymentMethod","salesman","channelSource","referralSource","customerReference"].forEach(id=>$(id).value="");
   branchAutoLineSku="";updateChannelFields();
@@ -1416,6 +1437,7 @@ async function createInvoice(){
   const invoiceAmount=lines.reduce((sum,line)=>sum+line.priceVatTotal,0);
   if(!isSupportChannel(customer.channelSource)&&invoiceAmount<=0){alert("Invoices for this Channel Source must have a total amount greater than 0.");return;}
   if(editingInvoiceNumber){
+    await assertEditLock(editingInvoiceNumber);
     const index=invoices.findIndex(invoice=>invoice.number===editingInvoiceNumber);
     if(index===-1){alert("The invoice could not be found.");return;}
     const old=invoices[index];
@@ -1649,39 +1671,124 @@ function updateWorkflowCounts(){
   Object.entries(counts).forEach(([s,count])=>{const el=$(s+"Count");if(el)el.textContent=String(count);});
 }
 async function saveAndRefresh(){await saveInvoices();renderAllInvoiceViews();}
-// Store the preparation lease on the existing invoice document. This uses the
-// already-authorized invoices collection and does not require a new Firestore rule.
+// Global workflow lock: one active Edit session blocks the Preparation page on
+// every device. A per-invoice preparation lock blocks editing that same invoice.
+// Both are acquired/released transactionally in documents already used by the app.
 function preparationLockRef(number){return invoiceCollection.doc(invoiceDocId({number}));}
-async function getActivePreparationLock(number){
-  if(!cloudReady)throw new Error("The shared database is not connected yet.");
-  const snap=await preparationLockRef(number).get();
-  if(!snap.exists)throw new Error("Invoice document was not found in the shared database.");
-  const data=snap.data()||{};
-  return Number(data.preparationLockUntil||0)>Date.now()?{owner:data.preparationLockOwner,ownerLabel:data.preparationLockLabel,leaseUntil:data.preparationLockUntil}:null;
+function lockIsActive(data,ownerField,untilField,now=Date.now()){
+  return !!data&&Number(data[untilField]||0)>now&&!!data[ownerField];
 }
-async function acquirePreparationLock(number){
+async function acquireEditLock(number){
   if(!cloudReady)throw new Error("The shared database is not connected yet.");
-  const ref=preparationLockRef(number),now=Date.now();
+  const invoiceRef=preparationLockRef(number),now=Date.now();
   let acquired=false,holder="";
   await cloudDb.runTransaction(async transaction=>{
-    const snap=await transaction.get(ref);
-    if(!snap.exists)throw new Error("Invoice document was not found in the shared database.");
-    const data=snap.data()||{};
-    if(Number(data.preparationLockUntil||0)>now&&data.preparationLockOwner!==preparationSessionId){holder=data.preparationLockLabel||"another PC";return;}
-    transaction.update(ref,{preparationLockOwner:preparationSessionId,preparationLockLabel:"Another preparation session",preparationLockUntil:now+PREPARATION_LOCK_TTL_MS,preparationLockUpdatedAt:now});
+    const metaSnap=await transaction.get(cloudMetaRef);
+    const invoiceSnap=await transaction.get(invoiceRef);
+    if(!invoiceSnap.exists)throw new Error("Invoice document was not found in the shared database.");
+    const data=invoiceSnap.data()||{},meta=metaSnap.exists?(metaSnap.data()||{}):{};
+    if(lockIsActive(meta,"editLockOwner","editLockUntil",now)&&meta.editLockOwner!==workflowSessionId){
+      holder=meta.editLockLabel||"another PC is editing an invoice";return;
+    }
+    if(lockIsActive(data,"preparationLockOwner","preparationLockUntil",now)&&data.preparationLockOwner!==workflowSessionId){
+      holder=data.preparationLockLabel||"another PC";return;
+    }
+    transaction.set(cloudMetaRef,{editLockOwner:workflowSessionId,editLockInvoiceNumber:number,editLockLabel:"An invoice is being edited",editLockUntil:now+WORKFLOW_LOCK_TTL_MS,editLockUpdatedAt:now},{merge:true});
     acquired=true;
   });
   if(!acquired)return {ok:false,holder};
+  editLockInvoiceNumber=number;editLockLostNotified=false;
+  clearInterval(editHeartbeat);
+  editHeartbeat=setInterval(async()=>{
+    try{
+      const stillOwned=await refreshEditLock(number);
+      if(!stillOwned&&editingInvoiceNumber===number&&!editLockLostNotified){
+        editLockLostNotified=true;alert("The shared Edit lock was lost. This invoice will be closed to prevent conflicting changes.");
+        resetInvoiceForm();showTab("invoices");
+      }
+    }catch(error){console.error("Edit lock heartbeat failed:",error);}
+  },20000);
+  return {ok:true};
+}
+async function refreshEditLock(number){
+  if(!cloudReady||editLockInvoiceNumber!==number)return false;
+  return await cloudDb.runTransaction(async transaction=>{
+    const snap=await transaction.get(cloudMetaRef);
+    if(!snap.exists||snap.data().editLockOwner!==workflowSessionId||snap.data().editLockInvoiceNumber!==number)return false;
+    const now=Date.now();transaction.update(cloudMetaRef,{editLockUntil:now+WORKFLOW_LOCK_TTL_MS,editLockUpdatedAt:now});
+    return true;
+  });
+}
+async function releaseEditLock(number=editLockInvoiceNumber){
+  clearInterval(editHeartbeat);editHeartbeat=null;
+  if(!number||!cloudReady)return;
+  try{
+    await cloudDb.runTransaction(async transaction=>{
+      const snap=await transaction.get(cloudMetaRef);
+      if(!snap.exists||snap.data().editLockOwner!==workflowSessionId||snap.data().editLockInvoiceNumber!==number)return;
+      transaction.update(cloudMetaRef,{editLockOwner:firebase.firestore.FieldValue.delete(),editLockInvoiceNumber:firebase.firestore.FieldValue.delete(),editLockLabel:firebase.firestore.FieldValue.delete(),editLockUntil:firebase.firestore.FieldValue.delete(),editLockUpdatedAt:firebase.firestore.FieldValue.delete()});
+    });
+  }finally{if(editLockInvoiceNumber===number)editLockInvoiceNumber=null;}
+}
+async function acquirePreparationLock(number){
+  if(!cloudReady)throw new Error("The shared database is not connected yet.");
+  const invoiceRef=preparationLockRef(number),now=Date.now();
+  let acquired=false,holder="";
+  await cloudDb.runTransaction(async transaction=>{
+    const metaSnap=await transaction.get(cloudMetaRef);
+    const invoiceSnap=await transaction.get(invoiceRef);
+    if(!invoiceSnap.exists)throw new Error("Invoice document was not found in the shared database.");
+    const meta=metaSnap.exists?(metaSnap.data()||{}):{},data=invoiceSnap.data()||{};
+    if(lockIsActive(meta,"editLockOwner","editLockUntil",now)&&meta.editLockOwner!==workflowSessionId){
+      holder=meta.editLockLabel||"an active Edit session";return;
+    }
+    if(lockIsActive(data,"preparationLockOwner","preparationLockUntil",now)&&data.preparationLockOwner!==workflowSessionId){
+      holder=data.preparationLockLabel||"another PC";return;
+    }
+    transaction.update(invoiceRef,{preparationLockOwner:workflowSessionId,preparationLockLabel:"An order is being prepared",preparationLockUntil:now+WORKFLOW_LOCK_TTL_MS,preparationLockUpdatedAt:now});
+    acquired=true;
+  });
+  if(!acquired)return {ok:false,holder};
+  preparationLockLostNotified=false;
   clearInterval(preparationHeartbeat);
   preparationHeartbeat=setInterval(async()=>{
-    try{await cloudDb.runTransaction(async transaction=>{const snap=await transaction.get(ref);if(!snap.exists||snap.data().preparationLockOwner!==preparationSessionId)return;transaction.update(ref,{preparationLockUntil:Date.now()+PREPARATION_LOCK_TTL_MS,preparationLockUpdatedAt:Date.now()});});}catch(error){console.error("Preparation lock heartbeat failed:",error);}
+    try{
+      const stillOwned=await cloudDb.runTransaction(async transaction=>{
+        const snap=await transaction.get(invoiceRef);
+        if(!snap.exists||snap.data().preparationLockOwner!==workflowSessionId)return false;
+        const now=Date.now();transaction.update(invoiceRef,{preparationLockUntil:now+WORKFLOW_LOCK_TTL_MS,preparationLockUpdatedAt:now});
+        return true;
+      });
+      if(!stillOwned&&preparingInvoiceNumber===number&&!preparationLockLostNotified){
+        preparationLockLostNotified=true;alert("The shared Preparation lock was lost. This Preparation session will be closed to prevent conflicting work.");showTab("pending");
+      }
+    }catch(error){console.error("Preparation lock heartbeat failed:",error);}
   },20000);
   return {ok:true};
 }
 async function releasePreparationLock(number=preparingInvoiceNumber){
   clearInterval(preparationHeartbeat);preparationHeartbeat=null;
   if(!number||!cloudReady)return;
-  try{const ref=preparationLockRef(number);await cloudDb.runTransaction(async transaction=>{const snap=await transaction.get(ref);if(snap.exists&&snap.data().preparationLockOwner===preparationSessionId)transaction.update(ref,{preparationLockOwner:firebase.firestore.FieldValue.delete(),preparationLockLabel:firebase.firestore.FieldValue.delete(),preparationLockUntil:firebase.firestore.FieldValue.delete(),preparationLockUpdatedAt:firebase.firestore.FieldValue.delete()});});}catch(error){console.warn("Could not release preparation lock; it will expire automatically.",error);}
+  try{
+    const ref=preparationLockRef(number);
+    await cloudDb.runTransaction(async transaction=>{
+      const snap=await transaction.get(ref);
+      if(snap.exists&&snap.data().preparationLockOwner===workflowSessionId){
+        transaction.update(ref,{preparationLockOwner:firebase.firestore.FieldValue.delete(),preparationLockLabel:firebase.firestore.FieldValue.delete(),preparationLockUntil:firebase.firestore.FieldValue.delete(),preparationLockUpdatedAt:firebase.firestore.FieldValue.delete()});
+      }
+    });
+  }catch(error){console.warn("Could not release preparation lock; it will expire automatically.",error);throw error;}
+}
+
+async function assertEditLock(number){
+  if(!cloudReady||editLockInvoiceNumber!==number)throw new Error("The Edit lock is no longer active. Reopen the invoice before saving.");
+  const snap=await cloudMetaRef.get(),data=snap.exists?(snap.data()||{}):{};
+  if(data.editLockOwner!==workflowSessionId||data.editLockInvoiceNumber!==number||Number(data.editLockUntil||0)<=Date.now())throw new Error("The Edit lock expired or was taken by another device. Reopen the invoice before saving.");
+}
+async function assertPreparationLock(number){
+  if(!cloudReady||preparingInvoiceNumber!==number)throw new Error("The Preparation lock is no longer active. Reopen Preparation before continuing.");
+  const snap=await preparationLockRef(number).get(),data=snap.exists?(snap.data()||{}):{};
+  if(data.preparationLockOwner!==workflowSessionId||Number(data.preparationLockUntil||0)<=Date.now())throw new Error("The Preparation lock expired or was taken by another device. Reopen Preparation before continuing.");
 }
 
 async function editInvoice(number){
@@ -1690,9 +1797,9 @@ async function editInvoice(number){
   if(invoice.status==="completed"||invoice.status==="cancelled"){alert("Completed or cancelled invoices cannot be edited.");return;}
   try{
     await preparationReleasePromise;
-    const activeLock=await getActivePreparationLock(number);
-    if(activeLock){alert("This order is being prepared on another PC. Editing is locked until the preparation page is closed.");return;}
-  }catch(error){alert("Could not verify whether this order is being prepared. Please check the live database connection and try again.");console.error(error);return;}
+    const lock=await acquireEditLock(number);
+    if(!lock.ok){alert("This invoice is currently being prepared on another device. Editing is blocked until that Preparation page is closed.");return;}
+  }catch(error){alert("Could not acquire the shared Edit lock. No changes were opened. Please check the live database connection and try again.");console.error(error);return;}
   editingInvoiceNumber=number;
   branchAutoLineSku="";
   $("customerNumber").value=invoice.customerNumber||"";
@@ -1800,7 +1907,7 @@ async function startPrepare(number){
   const invoice=invoices.find(i=>i.number===number);if(!invoice)return;
   try{
     const lock=await acquirePreparationLock(number);
-    if(!lock.ok){alert("This order is already being prepared on another PC. Close that preparation page before opening it here.");return;}
+    if(!lock.ok){alert(lock.holder==="an active Edit session"||lock.holder==="An invoice is being edited"?"An invoice is currently open in Edit mode on another device. Close Edit before opening the Preparation page.":"This order is already being prepared on another device. Close that preparation page before opening it here.");return;}
   }catch(error){alert("Could not lock this order for preparation. Please check the live database connection and try again.");console.error(error);return;}
   preparingInvoiceNumber=number;prepareRows=[{item:null,query:"",quantity:"",confirmed:false}];
   $("prepareTitle").textContent="Prepare Order – "+number;
@@ -1897,6 +2004,7 @@ function updatePrepareCompletion(){
 }
 $("finishPrepareBtn").addEventListener("click",async()=>{
   const invoice=invoices.find(i=>i.number===preparingInvoiceNumber);if(!invoice||$("finishPrepareBtn").disabled)return;
+  try{await assertPreparationLock(preparingInvoiceNumber);}catch(error){alert(error.message);showTab("pending");return;}
   const preparer=$("preparedBy").value.trim();
   if(!preparer){alert("Please enter the name or ID of the person who prepared this order.");$("preparedBy").focus();return;}
   const merged=new Map((invoice.preparedItems||[]).map(item=>[String(item.sku).toLowerCase(),{...item}]));
@@ -1906,13 +2014,17 @@ $("finishPrepareBtn").addEventListener("click",async()=>{
   try{await saveAndRefresh();showTab("ready");alert("All required items are prepared. Order "+invoice.number+" is Ready for Delivery.");}catch(error){console.error(error);}
 });
 
-window.addEventListener("beforeunload",()=>{
-  if(preparingInvoiceNumber){
-    const ref=preparationLockRef(preparingInvoiceNumber);
-    ref.get().then(snap=>{if(snap.exists&&snap.data().owner===preparationSessionId)return ref.delete();}).catch(()=>{});
-  }
-  clearInterval(preparationHeartbeat);
-});
+function releaseAllWorkflowLocks(){
+  const editNumber=editLockInvoiceNumber,prepareNumber=preparingInvoiceNumber;
+  clearInterval(editHeartbeat);editHeartbeat=null;
+  clearInterval(preparationHeartbeat);preparationHeartbeat=null;
+  // Best-effort immediate cleanup on navigation/close. If the browser terminates
+  // before Firestore accepts these writes, the 90-second lease is the fallback.
+  if(editNumber)releaseEditLock(editNumber).catch(()=>{});
+  if(prepareNumber)releasePreparationLock(prepareNumber).catch(()=>{});
+}
+window.addEventListener("pagehide",releaseAllWorkflowLocks);
+window.addEventListener("beforeunload",releaseAllWorkflowLocks);
 
 // Completion view: only payment method and driver name are editable.
 function startComplete(number){
