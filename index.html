@@ -2592,4 +2592,398 @@ function renderPrepareSummary(invoice){
   const expected=expectedQuantityMap(invoice),prepared=preparedQuantityMap(invoice),session=confirmedQuantityMap();
   $("prepareSummaryRows").innerHTML=(invoice.lines||[]).map(line=>{
     const key=String(line.sku).trim().toLowerCase(),ordered=expected[key]||0,done=Math.min(ordered,(prepared[key]||0)+(session[key]||0)),remaining=Math.max(0,ordered-done);
-    return `<tr><td>${escapeHtml(line.sku)}</td><td class="item-name">${escapeHtml(line.name)}</td><td>${ordered}</td><td>${done}</td><td><strong>${remaining}</strong></td><td>${done?`<button class="prepare-x" type="button" title="Clear prepare
+    return `<tr><td>${escapeHtml(line.sku)}</td><td class="item-name">${escapeHtml(line.name)}</td><td>${ordered}</td><td>${done}</td><td><strong>${remaining}</strong></td><td>${done?`<button class="prepare-x" type="button" title="Clear prepared quantity and scan again" data-clear-prepared="${escapeHtml(key)}">×</button>`:"—"}</td></tr>`;
+  }).join("");
+  $("prepareSummaryRows").querySelectorAll("[data-clear-prepared]").forEach(button=>button.addEventListener("click",()=>{
+    const key=button.dataset.clearPrepared;
+    invoice.preparedItems=(invoice.preparedItems||[]).filter(item=>String(item.sku).trim().toLowerCase()!==key);
+    saveInvoices().then(()=>{renderPrepareSummary(invoice);renderPrepareRows();}).catch(error=>console.error(error));
+  }));
+}
+function expectedQuantityMap(invoice){const map={};invoice.lines.forEach(line=>{const key=String(line.sku).trim().toLowerCase();map[key]=(map[key]||0)+Math.max(1,Number(line.quantity)||1);});return map;}
+function confirmedQuantityMap(){const map={};prepareRows.filter(r=>r.confirmed).forEach(r=>{const key=String(r.item.sku).trim().toLowerCase();map[key]=(map[key]||0)+r.quantity;});return map;}
+function confirmPreparedItem(index){
+  const invoice=invoices.find(i=>i.number===preparingInvoiceNumber),row=prepareRows[index];if(!invoice||!row)return;
+  if(!row.item){alert("Item does not match the invoice. The scanned code or search did not match an item in the order.");return;}
+  const expected=expectedQuantityMap(invoice),key=String(row.item.sku).trim().toLowerCase();
+  if(!Object.prototype.hasOwnProperty.call(expected,key)){alert("Item does not match the invoice. This item is not in the order.");return;}
+  const confirmed=confirmedQuantityMap(),persisted=preparedQuantityMap(invoice),already=(confirmed[key]||0)+(persisted[key]||0),remaining=expected[key]-already,qty=Math.floor(Number(row.quantity)||0);
+  if(!String(row.quantity??"").trim()||qty<1){alert("Please enter the prepared quantity manually. No quantity is pre-filled.");const input=$("prepareRows").querySelector(`[data-prepare-qty="${index}"]`);if(input)input.focus();return;}
+  if(prepareRows.some((r,i)=>i!==index&&r.item&&(normalizeItemIdentity(r.item.sku)===key||normalizeItemIdentity(r.item.name)===normalizeItemIdentity(row.item.name)))){alert("Duplicate scan blocked. This item name or SKU has already been entered in this preparation session. Use × to undo it before scanning again.");return;}
+  if(qty!==remaining){alert("Enter exactly the remaining quantity for this item. Ordered: "+expected[key]+", already prepared: "+already+", remaining: "+remaining+".");return;}
+  row.quantity=qty;row.confirmed=true;
+  if(prepareRows.every(r=>r.confirmed))prepareRows.push({item:null,query:"",quantity:"",confirmed:false});
+  $("prepareStatus").textContent="Item confirmed. Continue scanning the next item.";renderPrepareSummary(invoice);renderPrepareRows();
+}
+function updatePrepareCompletion(){
+  const invoice=invoices.find(i=>i.number===preparingInvoiceNumber);if(!invoice){$("finishPrepareBtn").disabled=true;return;}
+  const expected=expectedQuantityMap(invoice),actual=confirmedQuantityMap(),persisted=preparedQuantityMap(invoice);
+  const complete=Object.keys(expected).every(k=>(actual[k]||0)+(persisted[k]||0)===expected[k])&&Object.keys(actual).every(k=>expected[k]!==undefined);
+  $("finishPrepareBtn").disabled=!complete;
+  if(complete)$("prepareStatus").textContent="All invoice items and quantities match. You can prepare this order.";
+}
+let finishPreparationInProgress=false;
+$("finishPrepareBtn").addEventListener("click",async()=>{
+  const button=$("finishPrepareBtn");
+  const invoice=invoices.find(i=>i.number===preparingInvoiceNumber);if(!invoice||button.disabled||finishPreparationInProgress)return;
+  finishPreparationInProgress=true;const originalText=button.textContent;button.disabled=true;button.textContent="Saving…";
+  try{
+    await assertPreparationLock(preparingInvoiceNumber);
+    const preparer=$("preparedBy").value.trim();
+    if(!preparer){alert("Please enter the name or ID of the person who prepared this order.");$("preparedBy").focus();return;}
+    const merged=new Map((invoice.preparedItems||[]).map(item=>[String(item.sku).toLowerCase(),{...item}]));
+    prepareRows.filter(r=>r.confirmed).forEach(r=>{const key=String(r.item.sku).toLowerCase(),existing=merged.get(key);merged.set(key,{sku:r.item.sku,name:r.item.name,quantity:(existing?.quantity||0)+r.quantity});});
+    invoice.preparedItems=[...merged.values()];invoice.status="ready";invoice.preparedAt=new Date().toISOString();invoice.preparedBy=preparer;
+    invoice.transactions=[...(invoice.transactions||[]),{at:invoice.preparedAt,label:"Order Prepared - by "+preparer}];
+    await saveAndRefresh();showTab("ready");alert("All required items are prepared. Order "+invoice.number+" is Ready for Delivery.");
+  }catch(error){
+    console.error(error);
+    alert(error.message||"Could not prepare this order. Please try again.");
+    if(String(error.message||"").includes("Preparation lock"))showTab("pending");
+  }
+  finally{finishPreparationInProgress=false;button.textContent=originalText;updatePrepareCompletion();}
+});
+
+function releaseAllWorkflowLocks(){
+  const editNumber=editLockInvoiceNumber,prepareNumber=preparingInvoiceNumber;
+  clearInterval(editHeartbeat);editHeartbeat=null;
+  clearInterval(preparationHeartbeat);preparationHeartbeat=null;
+  // Best-effort immediate cleanup on navigation/close. If the browser terminates
+  // before Firestore accepts these writes, the 90-second lease is the fallback.
+  if(editNumber)releaseEditLock(editNumber).catch(()=>{});
+  if(prepareNumber)releasePreparationLock(prepareNumber).catch(()=>{});
+}
+window.addEventListener("pagehide",releaseAllWorkflowLocks);
+window.addEventListener("beforeunload",releaseAllWorkflowLocks);
+
+// Completion view: only payment method and driver name are editable.
+function startComplete(number){
+  const invoice=invoices.find(i=>i.number===number);if(!invoice)return;completingInvoiceNumber=number;
+  $("completeTitle").textContent="Complete Order – "+number;
+  $("completeMeta").innerHTML="Customer: "+escapeHtml(invoice.customerName||"—")+" · Driver: "+escapeHtml(invoice.driverName||"—")+" · Date: "+escapeHtml(formatDate(invoice.createdAt));
+  $("completePayment").value=invoice.paymentMethod||"";$("completeDriver").value=invoice.driverName||"";
+  $("completeRows").innerHTML=invoice.lines.map(line=>{const q=Math.max(1,Number(line.quantity)||1);return `<tr><td>${escapeHtml(line.sku)}</td><td class="item-name">${escapeHtml(line.name)}</td><td>${q}</td><td>${money(line.retailTotal??line.retail*q)}</td><td>${money(line.vat)}%</td><td>${money(line.priceVatTotal??line.priceVat*q)}</td></tr>`;}).join("");
+  $("completeTotal").textContent=money(invoice.total)+" AED";showTab("complete");
+}
+$("completeOrderBtn").addEventListener("click",async()=>{
+  const invoice=invoices.find(i=>i.number===completingInvoiceNumber);if(!invoice)return;
+  const driver=$("completeDriver").value.trim(),payment=$("completePayment").value;
+  if(!driver){alert("Please enter the driver name.");$("completeDriver").focus();return;}
+  if(!payment){alert("Please select the payment method.");$("completePayment").focus();return;}
+  invoice.driverName=driver;invoice.paymentMethod=payment;invoice.status="completed";invoice.completedAt=new Date().toISOString();
+  invoice.transactions=[...(invoice.transactions||[]),{at:invoice.completedAt,label:"Order Completed"}];
+  try{await saveAndRefresh();showTab("completed");alert("Order "+invoice.number+" marked as Completed.");}catch(error){console.error(error);}
+});
+
+function printInvoice(number){
+  const invoice=invoices.find(entry=>entry.number===number);
+  if(!invoice)return;
+  const printWindow=window.open("","_blank","width=420,height=700");
+  if(!printWindow){
+    alert("Please allow pop-ups for this website to print invoices.");
+    return;
+  }
+  const date=formatDate(invoice.createdAt);
+  const rows=invoice.lines.map(line=>{
+    const qty=Math.max(1,Number(line.quantity)||1);
+    const divisor=Math.max(1,Number(line.unitCount)||1);
+    // UNIT is the retail price (excluding VAT); TOTAL is the saved final
+    // VAT-inclusive line total after any applicable offer/discount.
+    const unitRetail=Math.max(0,(Number(line.retail)||0)/divisor);
+    const total=Number(line.priceVatTotal??((Number(line.priceVat)||0)*(qty/divisor)))||0;
+    return`
+      <tr>
+        <td class="product">${escapeHtml(line.name)}</td>
+        <td class="qty">${qty} ${escapeHtml(line.unit||"Box")}</td>
+        <td class="unit">${money(unitRetail)}</td>
+        <td class="amount">${money(total)}</td>
+      </tr>`;
+  }).join("");
+  // Invoice-wide totals: total retail + total VAT - total discount = total amount.
+  // Use the saved final line total so historical campaign offers and manual
+  // final-price overrides remain reflected correctly.
+  const invoiceBreakdown=invoice.lines.reduce((totals,line)=>{
+    const qty=Math.max(0,Number(line.quantity)||0);
+    const divisor=Math.max(1,Number(line.unitCount)||1);
+    const factor=qty/divisor;
+    const retail=Math.max(0,(Number(line.retail)||0)*factor);
+    const listedInclusive=Math.max(0,(Number(line.priceVat)||0)*factor);
+    const finalTotal=Math.max(0,Number(line.priceVatTotal??listedInclusive)||0);
+    const vatRate=Math.max(0,Number(line.vat)||0);
+    const isOverride=line.manualPriceVatTotal!==null&&line.manualPriceVatTotal!==undefined;
+    const vat=isOverride?(vatRate>0?finalTotal-finalTotal/(1+vatRate/100):0):Math.max(0,listedInclusive-retail);
+    const discount=isOverride?0:Math.max(0,listedInclusive-finalTotal);
+    totals.retail+=retail;totals.vat+=vat;totals.discount+=discount;
+    return totals;
+  },{retail:0,vat:0,discount:0});
+  const invoiceGrandTotal=Number(invoice.total)||Math.max(0,invoiceBreakdown.retail+invoiceBreakdown.vat-invoiceBreakdown.discount);
+  const html=`
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>${escapeHtml(invoice.number)}</title>
+<style>
+*{box-sizing:border-box}
+@page{size:80mm auto;margin:2mm}
+html,body{margin:0;padding:0;width:100%;font-family:Arial,Helvetica,sans-serif;color:#000}
+body{width:76mm;margin:0 auto;font-size:12px;font-weight:900;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;text-rendering:geometricPrecision}
+.receipt{width:100%;padding:1mm 0;color:#000!important}
+.center{text-align:center}
+.heading{font-size:19px;font-weight:900;margin:0 0 3px;color:#000!important}
+.subheading{font-size:11px;font-weight:900;margin-bottom:8px;color:#000!important}
+.order-id{font-size:14px;font-weight:900;letter-spacing:.2px;color:#000;margin-top:3px}
+.reference-print-box{border:1.5px solid #111;border-radius:5px;padding:6px 8px;margin:7px auto 0;max-width:100%;text-align:center;overflow-wrap:anywhere}
+.reference-print-label{font-size:9px;font-weight:900;margin-bottom:3px;text-align:center}.reference-print-value{font-size:10px;font-weight:800;line-height:1.35;text-align:center;overflow-wrap:anywhere}
+.rule{border-top:1.5px solid #000;margin:7px 0}
+.meta{line-height:1.6;font-size:11px;font-weight:900;color:#000!important}
+table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:8px}
+th{font-size:11px;font-weight:900;color:#000!important;text-align:left;padding:5px 1px;border-bottom:2px solid #000}
+td{font-size:11px;font-weight:900;color:#000!important;padding:6px 1px;vertical-align:top;border-bottom:1px solid #000;line-height:1.35}
+.product{width:40%;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.3}
+.qty{width:12%;text-align:center}
+.unit{width:22%;text-align:right}
+.amount{width:26%;text-align:right}
+.totals{margin-top:9px;line-height:1.8;font-size:11px;font-weight:900;color:#000!important}
+.total-line{display:flex;justify-content:space-between}
+.grand{font-size:15px;font-weight:900;border-top:2px solid #000;padding-top:6px;margin-top:6px;color:#000!important}
+.customer-footer{text-align:left;margin-top:15px;line-height:1.65;overflow-wrap:anywhere;font-weight:900;color:#000!important}
+.customer-name{font-size:13px;font-weight:900;color:#000!important}
+.customer-number{font-size:12px;font-weight:900;color:#000!important}
+.area-building{font-size:11px;font-weight:900;color:#000!important}
+.payment-method{font-size:10px;font-weight:800;margin-top:5px}
+.customer-notes{font-size:11px;font-weight:900;margin-top:5px;white-space:pre-wrap;overflow-wrap:anywhere;color:#000!important}
+.location{margin-top:7px;text-align:center;font-size:9px}
+.thanks{text-align:center;margin-top:12px;font-size:11px;font-weight:900;color:#000!important}
+@media print{
+  html,body{width:76mm!important;background:#fff!important;color:#000!important}
+  body{font-size:12px!important;font-weight:900!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  .receipt{padding:0!important}
+  *{color:#000!important;text-shadow:0 0 .01px #000!important}
+  th,td{border-color:#000!important}
+  a{color:#000!important;text-decoration:none}
+}
+
+/* Confirmed versus unconfirmed SKU states */
+.search-input.fixed-sku{background:#eef7f3!important;border:1.5px solid #178267!important;color:#145b49!important;font-weight:850;cursor:not-allowed;letter-spacing:.02em}
+.search-input.pending-sku{background:#fffdf5!important;border-color:#e5b94d!important;color:#75520a!important;font-weight:800;cursor:text}
+.search-input.pending-sku:focus{background:#fff!important}
+
+/* Uniform compact invoice search row across every workflow tab. */
+.dashboard-search{box-sizing:border-box!important;display:flex;align-items:center!important;gap:6px!important;padding:7px 9px!important;margin:0 0 11px!important;min-height:44px!important;height:44px!important;}
+.dashboard-search input{box-sizing:border-box!important;height:30px!important;min-height:30px!important;padding:6px 9px!important;font-size:12px!important;line-height:18px!important;}
+.dashboard-search .primary-btn,.dashboard-search .secondary-btn{box-sizing:border-box!important;height:30px!important;min-height:30px!important;padding:6px 11px!important;font-size:11px!important;line-height:16px!important;}
+</style>
+</head>
+<body>
+<div class="receipt">
+  <div class="center">
+    <div class="heading">Invoice</div>
+    <div class="subheading order-id">Order ID: ${escapeHtml(invoice.number)}</div>
+    ${invoice.customerReference?`<div class="reference-print-box"><div class="reference-print-label">Customer Reference:</div><div class="reference-print-value">${escapeHtml(invoice.customerReference)}</div></div>`:""}
+  </div>
+  <div class="rule"></div>
+  <div class="meta">
+    <div><strong>Date:</strong> ${escapeHtml(date)}</div>
+    ${invoice.channelSource?`<div><strong>Channel Source:</strong> ${escapeHtml(invoice.channelSource)}</div>`:""}
+    ${invoice.paymentMethod?`<div><strong>Payment:</strong> ${escapeHtml(invoice.paymentMethod)}</div>`:""}
+  </div>
+  <div class="rule"></div>
+  <table>
+    <thead><tr><th class="product">ITEM</th><th class="qty">QTY</th><th class="unit">UNIT</th><th class="amount">TOTAL</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <div class="totals">
+    <div class="total-line"><span>Subtotal</span><span>${money(invoiceBreakdown.retail)} AED</span></div>
+    <div class="total-line"><span>VAT</span><span>${money(invoiceBreakdown.vat)} AED</span></div>
+    ${invoiceBreakdown.discount>0.00001?`<div class="total-line"><span>Discount</span><span>−${money(invoiceBreakdown.discount)} AED</span></div>`:""}
+    <div class="total-line grand"><span>Total Amount</span><span>${money(invoiceGrandTotal)} AED</span></div>
+  </div>
+  <div class="rule"></div>
+  <div class="customer-footer">
+    <div class="customer-name">${escapeHtml(invoice.customerName||"")}</div>
+    <div class="customer-number">${escapeHtml(invoice.customerNumber||"")}</div>
+    <div class="area-building">${escapeHtml(invoice.areaName||"")} - ${escapeHtml(invoice.buildingNumber||"")}</div>
+    ${invoice.notes?`<div class="customer-notes">Notes: ${escapeHtml(invoice.notes)}</div>`:""}
+  </div>
+  <div class="thanks">Thank you</div>
+</div>
+<script>
+window.onload=function(){
+  window.focus();
+  setTimeout(function(){window.print();},300);
+};
+<\/script>
+</body>
+</html>`;
+  printWindow.document.open();
+  printWindow.document.write(html);
+  printWindow.document.close();
+}
+
+function openInvoice(number){
+  const invoice=invoices.find(entry=>entry.number===number);
+  if(!invoice)return;
+  $("detailTitle").textContent=invoice.number;
+  const dateText=formatDate(invoice.createdAt);
+  const location=invoice.locationLink
+    ?'Location: <a href="'+escapeHtml(invoice.locationLink)+'" target="_blank" rel="noopener">Open location</a>'
+    :"Location: —";
+  const currentStatus=invoice.status||"pending";
+  $("detailStatusPill").className="status-pill "+statusClass(currentStatus);
+  $("detailStatusPill").textContent=statusLabel(currentStatus);
+  $("detailMeta").innerHTML=[
+    "Date: "+escapeHtml(dateText),
+    "Customer Number: "+escapeHtml(invoice.customerNumber||"—"),
+    "Customer Name: "+escapeHtml(invoice.customerName||"—"),
+    "Channel Source: "+escapeHtml(invoice.channelSource||"—"),
+    "Customer Reference: "+escapeHtml(invoice.customerReference||"—"),
+    "Area Name: "+escapeHtml(invoice.areaName||"—"),
+    "Building No.: "+escapeHtml(invoice.buildingNumber||"—"),
+    "Payment Method: "+escapeHtml(invoice.paymentMethod||"—"),
+    "Salesman: "+escapeHtml(invoice.salesman||"—"),
+    "Driver Name: "+escapeHtml(invoice.driverName||"—"),
+    "Notes: "+escapeHtml(invoice.notes||"—"),
+    location
+  ].join("<br>");
+  $("detailRows").innerHTML=invoice.lines.map(line=>{
+    const quantity=Math.max(0,Number(line.quantity)||0);
+    const divisor=Math.max(1,Number(line.unitCount)||1);
+    const factor=quantity/divisor;
+    const retail=Math.max(0,(Number(line.retail)||0)*factor);
+    const listedInclusive=Math.max(0,(Number(line.priceVat)||0)*factor);
+    const total=Math.max(0,Number(line.priceVatTotal??listedInclusive)||0);
+    const vatRate=Math.max(0,Number(line.vat)||0);
+    const override=line.manualPriceVatTotal!==null&&line.manualPriceVatTotal!==undefined;
+    const vat=override?(vatRate>0?total-total/(1+vatRate/100):0):Math.max(0,listedInclusive-retail);
+    const discount=override?0:Math.max(0,listedInclusive-total);
+    const detailRows=[`<div class="price-breakdown-line"><span class="label">Retail</span><span class="value">${money(retail)} AED</span></div>`];
+    if(vat>0.00001)detailRows.push(`<div class="price-breakdown-line"><span class="label">VAT</span><span class="value">${money(vat)} AED</span></div>`);
+    if(discount>0.00001)detailRows.push(`<div class="price-breakdown-line discount"><span class="label">Discount${Number(line.discountPercent)>0?` (${money(line.discountPercent)}%)`:""}</span><span class="value">−${money(discount)} AED</span></div>`);
+    detailRows.push(`<div class="price-breakdown-line grand"><span class="label">Total Amount</span><span class="value">${money(total)} AED</span></div>`);
+    return`<tr>
+      <td class="data-cell">${escapeHtml(line.sku)}</td>
+      <td class="item-name">${escapeHtml(line.name)}</td>
+      <td class="data-cell">${escapeHtml(line.unit||"Box")}</td>
+      <td class="data-cell">${quantity}</td>
+      <td><div class="price-breakdown">${detailRows.join("")}</div></td>
+    </tr>`;
+  }).join("");
+  $("detailTotal").textContent=money(invoice.total)+" AED";
+  const tx=[...(invoice.transactions||[])];
+  // Include historical milestones for invoices created before transaction logging was introduced.
+  const milestones=[
+    [invoice.createdAt,"Order Created"],[invoice.preparedAt,"Order Prepared"+(invoice.preparedBy?" - by "+invoice.preparedBy:"")],
+    [invoice.dispatchedAt,"Order Dispatched"],[invoice.completedAt,"Order Completed"],
+    [invoice.updatedAt,"Order Edited"]
+  ];
+  milestones.forEach(([at,label])=>{if(at&&!tx.some(t=>t.at===at))tx.push({at,label});});
+  tx.sort((a,b)=>new Date(a.at)-new Date(b.at));
+  const dateTimeParts=value=>{const d=new Date(value);if(Number.isNaN(d.getTime()))return{date:"—",time:"—"};return{date:d.toLocaleDateString("en-GB"),time:d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true})};};
+  $("orderTransactionRows").innerHTML=tx.map(t=>{const dt=dateTimeParts(t.at);return `<tr><td>${escapeHtml(dt.date)}</td><td>${escapeHtml(dt.time)}</td><td>${escapeHtml(t.label)}</td></tr>`;}).join("");
+  $("orderTransactionsPanel").style.display="none";
+  $("toggleOrderTransactions").textContent="＋ Show Order Transactions";
+  $("toggleOrderTransactions").setAttribute("aria-expanded","false");
+  showTab("detail");
+}
+
+$("toggleOrderTransactions").addEventListener("click",()=>{
+  const panel=$("orderTransactionsPanel"),expanded=panel.style.display!=="none";
+  panel.style.display=expanded?"none":"block";
+  $("toggleOrderTransactions").textContent=expanded?"＋ Show Order Transactions":"− Hide Order Transactions";
+  $("toggleOrderTransactions").setAttribute("aria-expanded",String(!expanded));
+});
+
+window.addEventListener("scroll",()=>{
+  if(activeDropdownIndex!==null)positionSuggestions(activeDropdownIndex);
+},true);
+window.addEventListener("resize",()=>{
+  if(activeDropdownIndex!==null)positionSuggestions(activeDropdownIndex);
+});
+["customerNumber","customerName","areaName","locationLink","buildingNumber","salesman"].forEach(id=>{
+  $(id).addEventListener("input",()=>$(id).classList.remove("invalid"));
+});
+
+function setBranchStorageKeys(branch){
+  const prefix="pharmacyPlanB_"+branch.id+"_";
+  INVOICES_KEY=prefix+"invoices_v1";
+  SERIAL_KEY=prefix+"nextInvoiceSerial_v1";
+  EMERGENCY_MODE_KEY=prefix+"emergencyLocalMode_v1";
+  EMERGENCY_BACKUP_KEY=prefix+"emergencyBackup_v1";
+  EMERGENCY_EXPORTED_KEY=prefix+"emergencyExported_v1";
+  EMERGENCY_BASELINE_KEY=prefix+"emergencyBaseline_v1";
+}
+function renderBranchChooser(){
+  const grid=$("branchChoiceGrid");
+  const branchIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 10h6M12 7v6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+  grid.innerHTML=APP_BRANCHES.map((branch,index)=>`<button class="branch-choice" type="button" data-branch="${branch.id}" aria-label="Open ${escapeHtml(branch.name)} branch"><span class="branch-symbol">${branchIcon}</span><span class="branch-copy"><strong>${escapeHtml(branch.name)}</strong><small>OPEN BRANCH WORKSPACE</small></span><span class="branch-arrow" aria-hidden="true">›</span></button>`).join("");
+  grid.querySelectorAll("[data-branch]").forEach(button=>button.addEventListener("click",()=>activateBranch(button.dataset.branch)));
+}
+async function activateBranch(branchId){
+  const branch=APP_BRANCHES.find(item=>item.id===branchId);if(!branch)return;
+  activeBranch=branch;
+  setBranchStorageKeys(branch);
+  invoices=loadInvoices();
+  localEmergencyMode=localStorage.getItem(EMERGENCY_MODE_KEY)==="1";
+  lastCloudInvoices=new Map();latestLiveInvoices=new Map();pendingCloudIds.clear();
+  cloudReady=false;liveConnected=false;localEmergencyDirty=false;
+  invoiceCollection=cloudDb.collection("branches").doc(branch.id).collection("invoices");
+  preparationLockCollection=invoiceCollection;
+  cloudMetaRef=cloudDb.collection("branches").doc(branch.id).collection("metadata").doc("system");
+  $("branchChooser").style.display="none";
+  document.querySelector(".app").style.display="block";
+  $("switchBranchBtn").style.display="inline-flex";
+  $("activeBranchBadge").textContent=branch.name;
+  $("activeBranchBadge").style.display="inline-block";
+  setCloudStatus("Connecting to "+branch.name+"…");
+  updateEmergencyBanner();renderAllInvoiceViews();
+  if(localEmergencyMode){hideConnectionGate();setCloudStatus("⚠ Offline Mode — not synchronized",true);}
+  else{showConnectionGate("Connecting to the shared "+branch.name+" database…");}
+  await startCloudSync();
+}
+function switchBranch(){
+  if(editingInvoiceNumber||preparingInvoiceNumber){alert("Please finish or cancel the current invoice edit/preparation before switching branches. This protects the invoice lock and prevents losing work.");return;}
+  if(invoiceLines.some(line=>line&&line.item&&!line.committed)){
+    if(!confirm("You have an invoice in progress. Switching branches will discard this unsaved invoice. Continue?"))return;
+  }
+  if(!confirm("Switch branch? You will return to the branch selection screen."))return;
+  if(cloudUnsubscribe){cloudUnsubscribe();cloudUnsubscribe=null;}
+  clearInterval(liveHeartbeatTimer);liveHeartbeatTimer=null;
+  clearTimeout(cloudRetryTimer);cloudRetryTimer=null;
+  clearTimeout(connectionGateTimer);connectionGateTimer=null;
+  activeBranch=null;cloudReady=false;liveConnected=false;localEmergencyMode=false;
+  location.reload();
+}
+$("switchBranchBtn").addEventListener("click",switchBranch);
+renderBranchChooser();
+invoiceLines=[createBlankLine()];
+installColumnFilters();
+
+async function loadMonthlyOffers(){
+  try{
+    if(typeof XLSX==="undefined")throw new Error("Excel reader library unavailable");
+    let workbook;
+    try{const response=await fetch(OFFERS_WORKBOOK_URL,{cache:"no-store"});if(!response.ok)throw new Error("Online Campaign.xlsb not found on GitHub");const buffer=await response.arrayBuffer();await cacheOfflineAsset("monthly-offers",buffer);workbook=XLSX.read(buffer,{type:"array",cellDates:true});}
+    catch(networkError){const cached=await readOfflineAsset("monthly-offers");if(!cached)throw networkError;workbook=XLSX.read(cached,{type:"array",cellDates:true});}
+    const sheet=workbook.Sheets[workbook.SheetNames[0]],rows=XLSX.utils.sheet_to_json(sheet,{defval:""});
+    const pick=(row,names)=>{for(const name of names){const key=Object.keys(row).find(k=>k.toLowerCase().replace(/[^a-z0-9]/g,"")===name.toLowerCase().replace(/[^a-z0-9]/g,""));if(key!==undefined)return row[key];}return "";};
+    monthlyOffers=rows.map(row=>({sku:String(pick(row,["Item Code","SKU","Item SKU","Proactive ID"])).trim(),itemName:String(pick(row,["Item Name"])).trim(),offlineOffer:pick(row,["Offline Offer"]),onlineOffer:pick(row,["Online offer","Online Offer"]),ecommerceOffer:pick(row,["E-Commerce","Ecommerce"]),offerRemark:String(pick(row,["Offer remark","Offer Remark"])).trim(),activeFrom:pick(row,["Start Date"]),activeTo:pick(row,["End Date"])})).filter(o=>o.sku);
+    offersLoadStatus="ready";invoiceLines.forEach(syncAutoDiscount);if(invoiceLines.some(line=>line.item))renderInvoiceRows();console.info("Online Campaign loaded:",monthlyOffers.length);
+  }catch(error){offersLoadStatus="unavailable";monthlyOffers=[];console.warn("Online Campaign inactive:",error.message);}
+}
+
+function clearRestoredColumnSearches(){document.querySelectorAll(".column-filter").forEach(input=>{input.value="";input.defaultValue="";input.removeAttribute("value");});}
+clearRestoredColumnSearches();
+window.addEventListener("pageshow",clearRestoredColumnSearches);
+renderInvoiceRows();
+updateInvoiceCount();
+updateWorkflowCounts();
+renderInvoiceList();
+["pending","partial","ready","under","completed","cancelled"].forEach(renderStatusList);
+loadDatabase();
+loadUnitDatabase();
+loadMonthlyOffers();
+
+</script>
+</body>
+</html>
