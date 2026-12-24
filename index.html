@@ -537,6 +537,10 @@ header:before{content:none!important}
 </div></section><section id="detailPanel" class="panel"><div class="card">
 <div class="detail-head"><div><h2 id="detailTitle">Invoice details</h2><div id="detailMeta" class="detail-meta"></div></div><div id="detailStatusBox" class="detail-status-box"><div style="font-size:11px;font-weight:800;color:var(--muted);margin-bottom:7px">ORDER STATUS</div><span id="detailStatusPill" class="status-pill status-pending">Pending</span></div><button id="backToInvoices" class="secondary-btn">← Back to Invoice List</button></div>
 <div class="table-wrap"><table><thead><tr><th>SKU</th><th>Item Name</th><th>Unit</th><th>Quantity</th><th>Price Details</th></tr></thead><tbody id="detailRows"></tbody></table></div>
+<div id="detailAdjustments" style="display:flex;flex-direction:column;align-items:stretch;gap:9px;margin:16px 8px 0">
+  <div style="display:flex;align-items:center;justify-content:flex-end;gap:14px;font-size:13px;font-weight:700;color:var(--muted)"><span>Service Fee:</span><span id="detailServiceFee" style="min-width:125px;text-align:right">0.00 AED</span></div>
+  <div style="display:flex;align-items:center;justify-content:flex-end;gap:14px;font-size:13px;font-weight:700;color:var(--muted)"><span>Discount point:</span><span id="detailDiscountPoint" style="min-width:125px;text-align:right">0.00 AED</span></div>
+</div>
 <div class="detail-total"><span>Total amount:</span><span id="detailTotal">0.00 AED</span></div>
 <div style="border-top:1px solid var(--border);padding-top:16px;margin-top:8px">
   <button id="toggleOrderTransactions" class="secondary-btn" type="button" aria-expanded="false">＋ Show Order Transactions</button>
@@ -2876,8 +2880,6 @@ function openInvoice(number){
     "Salesman: "+escapeHtml(invoice.salesman||"—"),
     "Driver Name: "+escapeHtml(invoice.driverName||"—"),
     "Notes: "+escapeHtml(invoice.notes||"—"),
-    "Service fee: "+money(invoice.serviceFee||0)+" AED",
-    "Discount point: "+money(invoice.discountPoint||0)+" AED",
     location
   ].join("<br>");
   $("detailRows").innerHTML=invoice.lines.map(line=>{
@@ -2903,6 +2905,8 @@ function openInvoice(number){
       <td><div class="price-breakdown">${detailRows.join("")}</div></td>
     </tr>`;
   }).join("");
+  $("detailServiceFee").textContent=money(invoice.serviceFee||0)+" AED";
+  $("detailDiscountPoint").textContent=money(invoice.discountPoint||0)+" AED";
   $("detailTotal").textContent=money(invoice.total)+" AED";
   const tx=[...(invoice.transactions||[])];
   // Include historical milestones for invoices created before transaction logging was introduced.
