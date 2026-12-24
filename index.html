@@ -412,9 +412,15 @@ header:before{content:none!important}
     </table>
   </div>
 
-  <div class="invoice-adjustments" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 0">
-    <div class="field"><label for="serviceFee">Service fee (AED)</label><input id="serviceFee" type="number" min="0" step="0.01" value="0" placeholder="0.00" style="width:100%"></div>
-    <div class="field"><label for="discountPoint">Discount point (AED)</label><input id="discountPoint" type="number" min="0" step="0.01" value="0" placeholder="0.00" style="width:100%"></div>
+  <div class="invoice-adjustments" style="display:flex;flex-direction:column;align-items:stretch;gap:9px;margin:16px 8px 0">
+    <div class="invoice-adjustment-row" style="display:flex;align-items:center;justify-content:flex-end;gap:14px">
+      <label for="serviceFee" style="font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap">Service Fee:</label>
+      <div style="display:flex;align-items:center;gap:7px"><input id="serviceFee" type="number" min="0" step="0.01" value="0" placeholder="0.00" style="width:125px;text-align:right"><span style="font-size:13px;color:var(--muted)">AED</span></div>
+    </div>
+    <div class="invoice-adjustment-row" style="display:flex;align-items:center;justify-content:flex-end;gap:14px">
+      <label for="discountPoint" style="font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap">Discount point:</label>
+      <div style="display:flex;align-items:center;gap:7px"><input id="discountPoint" type="number" min="0" step="0.01" value="0" placeholder="0.00" style="width:125px;text-align:right"><span style="font-size:13px;color:var(--muted)">AED</span></div>
+    </div>
   </div>
   <div class="total-row"><span class="total-label">Total amount:</span><span id="invoiceTotal" class="total-amount">0.00 AED</span></div>
   <div class="field" style="margin-top:18px">
